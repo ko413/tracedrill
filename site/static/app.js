@@ -112,6 +112,8 @@
   window.TraceFold = { setup: setupFolding };
   setupFolding(document);
   window.addEventListener('resize', markScrollable);
+  // ヒントの表：閉じている間は幅を測れないブラウザがあるので、開いたときにも調べる
+  all('.hints details').forEach(function (box) { box.addEventListener('toggle', markScrollable); });
 
   // ---- トップページ：今日の1問 ----
 

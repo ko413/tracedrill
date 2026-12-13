@@ -51,10 +51,14 @@
     <p class="hint-title">ヒント1：トレース表の枠を見る</p>
     <p class="note">この列で表を作り、文を1つ実行するたびに1行足していきます。</p>
     {{ hint_frame_html | safe }}
+    {# ヒントは1つずつ開く。details・summary の機能なので、Tab・Enter・Space で動き、開閉の状態は読み上げソフトに伝わる #}
     {% if hint_steps %}
-    <p class="hint-title">ヒント2：最初の{{ hint_steps }}ステップを見る</p>
-    <p class="note">続きを同じ要領で書いていきます。太字は、その文で値が変わった変数です。</p>
-    {{ hint_steps_html | safe }}
+    <details class="hint-more">
+      <summary>もう1つヒントを見る</summary>
+      <p class="hint-title">ヒント2：最初の{{ hint_steps }}ステップを見る</p>
+      <p class="note">続きを同じ要領で書いていきます。太字は、その文で値が変わった変数です。</p>
+      {{ hint_steps_html | safe }}
+    </details>
     {% endif %}
   </details>
 </div>

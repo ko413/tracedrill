@@ -45,17 +45,45 @@ def test_choices_of_one_question_share_one_radio_group(site):
         assert len({next(iter(found)) for found in names}) == len(names), path      # 設問どうしは別のグループ
 
 
-def test_both_hints_are_inside_one_disclosure(site):
-    html = read(site, "q/loop-sum-001/01")
-    hints = html.split('class="hints"')[1].split('data-kind="practice"')[0]
-    assert hints.count("<details") == 1 and hints.count("<summary") == 1
+def _hint_block(html):
+    """練習形式のヒントの枠（ページに1つだけ）。"""
+    blocks = html.split('<div class="hints">')[1:]
+    assert len(blocks) == 1
+    return blocks[0].split('<section class="question')[0]
+
+
+def test_hints_open_one_at_a_time(site):
+    hints = _hint_block(read(site, "q/loop-sum-001/01"))
     assert '<summary data-kaomoji="hint">ヒントを見る</summary>' in hints
-    # 中身は今までどおり（2つの見出し、説明、表）
-    assert hints.index("ヒント1：トレース表の枠を見る") < hints.index("この列で表を作り、文を1つ実行するたびに1行足していきます。") \
-        < hints.index('class="giji-trace"')
-    if "ヒント2" in hints:
-        assert "続きを同じ要領で書いていきます。太字は、その文で値が変わった変数です。" in hints
-        assert hints.count('class="giji-trace"') == 2
+    assert hints.count("<details") == 2 and hints.count("<summary") == 2
+    first, second = hints.split('<details class="hint-more">')
+    assert "<summary>もう1つヒントを見る</summary>" in second
+    # 中身は今までどおり（2つの見出し、説明、表）。ヒント2 は2つ目の開閉の中だけ
+    assert first.index("ヒント1：トレース表の枠を見る") \
+        < first.index("この列で表を作り、文を1つ実行するたびに1行足していきます。") < first.index('class="giji-trace"')
+    assert "ヒント2" not in first and "ヒント1" not in second
+    assert "続きを同じ要領で書いていきます。太字は、その文で値が変わった変数です。" in second
+    assert first.count('class="giji-trace"') == second.count('class="giji-trace"') == 1
+    assert first.count('<p class="note">') == 1                       # ヒント1の説明は元の1文だけ
+    assert not re.search(r"<details[^>]*\sopen", hints)              # はじめは閉じている
+
+
+def test_every_problem_offers_the_second_hint_only_when_there_is_one(site):
+    single = 0
+    for path in sorted((site / "q").rglob("index.html")):
+        hints = _hint_block(path.read_text(encoding="utf-8"))
+        has_second = "ヒント2：" in hints
+        assert has_second == ("もう1つヒントを見る" in hints), path
+        single += not has_second
+    assert single                                                    # ヒントが1つだけのページもある
+
+
+def test_exam_form_has_no_hints(site):
+    """本番形式は試験と同じ条件で解く練習なので、ヒントを出さない。"""
+    for path in sorted((site / "q").rglob("index.html")):
+        html = path.read_text(encoding="utf-8")
+        exam = html.split('id="mode-exam"')[1].split('<section class="review">')[0]
+        assert "ヒント" not in exam and not re.search(r'class="hints?[" -]', exam), path
 
 
 def test_format_explanation_is_short_until_opened(site):
@@ -112,12 +140,15 @@ def screen(site):
     if not CHROME or not shutil.which("node"):
         pytest.skip("Chrome か Node がありません")
     marked = max(sorted((site / "q").rglob("index.html")), key=_marked_line_length)     # α の行がいちばん長いページ
+    single = next(path for path in sorted((site / "q").rglob("index.html"))
+                  if "ヒント2：" not in path.read_text(encoding="utf-8"))           # ヒントが1つだけのページ
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(site)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         done = subprocess.run(
             ["node", str(ROOT / "tests" / "node_ui_check.js"), f"http://127.0.0.1:{server.server_port}",
-             CHROME, "/" + marked.parent.relative_to(site).as_posix() + "/"],
+             CHROME, "/" + marked.parent.relative_to(site).as_posix() + "/",
+             "/" + single.parent.relative_to(site).as_posix() + "/"],
             capture_output=True, text=True, timeout=180)
     finally:
         server.shutdown()
@@ -150,3 +181,39 @@ def test_one_tab_to_the_answer_button_then_focus_moves_to_the_result(screen, for
 
 def test_tab_after_the_result_goes_forward_not_back_to_the_top(screen):
     assert screen["keyboard"]["practice"]["nextInsideResultOrLater"]
+
+
+@pytest.mark.parametrize("width", ["360", "390", "1280"])
+def test_hints_open_step_by_step_with_the_keyboard(screen, width):
+    found = screen["hints"][width]
+    assert found["closed"] == {"first": False, "second": False, "secondShown": False}
+    assert found["opened"] == {"first": True, "second": False, "secondShown": False}     # ヒント1だけ
+    assert found["tabbedToSecond"], found
+    assert found["both"] == {"first": True, "second": True, "secondShown": True}
+    assert found["reclosed"]["second"] is False
+    # 読み上げソフトに伝わる開閉の状態（ブラウザのアクセシビリティの情報）
+    assert found["expanded"] == {"first": [False, True], "second": [False, True]}
+    assert found["sideways"] == 0, found
+
+
+@pytest.mark.parametrize("width", ["360", "390", "1280"])
+def test_scroll_notice_follows_the_hint_tables_as_they_open(screen, width):
+    """開いただけで（画面の幅を変えなくても）、はみ出す表にだけ「横にスクロールできます」が付く。"""
+    notices = screen["hints"][width]["notices"]
+    assert len(notices["opened"]) == 1 and len(notices["both"]) == 2
+    for table in notices["opened"] + notices["both"]:
+        assert table["notice"] == table["overflow"], notices
+    if width == "360":
+        assert notices["both"][1]["overflow"], notices               # ヒント2の表は、この幅でははみ出す
+
+
+def test_scroll_notice_appears_even_if_closed_hints_cannot_be_measured(screen):
+    """閉じている中身の幅が 0 になるブラウザでも、開いたときに案内が付く。"""
+    notices = screen["lazyNotices"]
+    assert len(notices) == 2 and notices[1]["overflow"], notices
+    for table in notices:
+        assert table["notice"] == table["overflow"], notices
+
+
+def test_second_hint_is_not_offered_when_there_is_only_one(screen):
+    assert screen["singleHint"] == ["ヒントを見る"]
