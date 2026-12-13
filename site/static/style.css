@@ -97,7 +97,9 @@ pre code { border: none; padding: 0; background: none; }
 .pager { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 2.5rem; flex-wrap: wrap; }
 
 .mode-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.8rem 0 0.4rem; }
-.mode-switch .note { flex-basis: 100%; margin: 0; }
+.mode-help summary { cursor: pointer; font-size: 0.85rem; color: var(--accent); padding: 0.45rem 0.2rem; }
+.mode-help[open] { flex-basis: 100%; }
+.mode-help .note { margin: 0; }
 .exam-lead { margin-top: 1rem; }
 .exam-heading { font-weight: 700; margin: 1rem 0 0.3rem; }
 #mode-exam p, #mode-exam label span, #mode-exam .combo { font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; }
@@ -116,6 +118,7 @@ pre code { border: none; padding: 0; background: none; }
 .hint { border: 1px solid var(--line); border-radius: 6px; background: var(--card); margin: 0.4rem 0; padding: 0.3rem 0.8rem; }
 .hint summary { cursor: pointer; font-size: 0.92rem; color: var(--accent); }
 .hint .note { margin: 0.4rem 0; }
+.hint-title { margin: 0.6rem 0 0; font-weight: 700; font-size: 0.92rem; }
 .hint .giji-trace-wrap { margin-bottom: 0.5rem; }
 
 /* トップ：今日の1問 */
@@ -317,3 +320,8 @@ pre code { border: none; padding: 0; background: none; }
 .next-near { margin: 0.8rem 0 0; }
 .next-near .button { padding: 0.55rem 1.2rem; }
 .set-end { margin: 0.6rem 0 0; }
+
+/* 本番形式の「α」の印：狭い画面では行の末尾だと画面の外になるので、次の行に出す */
+@media (max-width: 40rem) {
+  .giji-code .marker { display: block; }
+}

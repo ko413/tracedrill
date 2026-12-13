@@ -33,6 +33,14 @@
     return Array.prototype.slice.call((scope || document).querySelectorAll(selector));
   }
 
+  // 解答すると「解答する」ボタンが消えてフォーカスが外れるので、結果の欄へ移す（次の Tab は結果の先へ進む）
+  function focusResult(section, scroll) {
+    var result = section.querySelector('.result');
+    result.setAttribute('tabindex', '-1');
+    result.focus({ preventScroll: true });
+    if (scroll) result.querySelector('.verdict').scrollIntoView({ block: 'nearest' });
+  }
+
   // ---- 横スクロールの案内 ----
   function markScrollable() {
     all('.scroll-x').forEach(function (box) {
@@ -398,6 +406,7 @@
           else if (radio.checked) radio.parentNode.classList.add('is-chosen-wrong');
         });
         button.hidden = true;
+        focusResult(body, true);
       });
       body.querySelector('#daily-another').addEventListener('click', function () {
         offset += 1;
@@ -586,6 +595,7 @@
           '「' + topic + '」の擬似言語トレース練習問題を解きました（' + practice.length + '問中' + correct + '問正解）');
       }
       markScrollable();
+      focusResult(section, !(reviewScope && !next));       // 要復習の案内へ画面を動かしたときは、そのままにする
     });
   });
 
@@ -607,6 +617,7 @@
       finished(examOk, '「' + topic + '」の擬似言語トレース練習問題（本番形式）' + (examOk ? 'に正解しました' : 'に挑戦しました'));
       applyFocus(quiz.exam, true);
       markScrollable();
+      focusResult(examSection, !reviewScope);
     });
   }
 

@@ -27,7 +27,10 @@
 <div class="mode-switch" role="group" aria-label="出題の形式">
   <button type="button" class="chip" data-mode="practice" aria-pressed="true">練習モード</button>
   <button type="button" class="chip" data-mode="exam" aria-pressed="false">本番形式</button>
-  <span class="note">練習モードは行番号つきで順に解く形式、本番形式は公開問題と同じ体裁の1問です。</span>
+  <details class="mode-help">
+    <summary>形式のちがい</summary>
+    <p class="note">練習モードは行番号つきで順に解く形式、本番形式は公開問題と同じ体裁の1問です。</p>
+  </details>
 </div>
 {% endif %}
 
@@ -44,27 +47,28 @@
 <div class="col-questions">
 <div class="hints">
   <details class="hint">
-    <summary data-kaomoji="hint">ヒント1：トレース表の枠を見る</summary>
+    <summary data-kaomoji="hint">ヒントを見る</summary>
+    <p class="hint-title">ヒント1：トレース表の枠を見る</p>
     <p class="note">この列で表を作り、文を1つ実行するたびに1行足していきます。</p>
     {{ hint_frame_html | safe }}
-  </details>
-  {% if hint_steps %}
-  <details class="hint">
-    <summary data-kaomoji="hint">ヒント2：最初の{{ hint_steps }}ステップを見る</summary>
+    {% if hint_steps %}
+    <p class="hint-title">ヒント2：最初の{{ hint_steps }}ステップを見る</p>
     <p class="note">続きを同じ要領で書いていきます。太字は、その文で値が変わった変数です。</p>
     {{ hint_steps_html | safe }}
+    {% endif %}
   </details>
-  {% endif %}
 </div>
 
 {% for q in questions %}
 <section class="question{% if not loop.first %} locked{% endif %}" data-kind="practice" data-index="{{ loop.index0 }}">
   <h2>設問{{ loop.index }}</h2>
   <p class="prompt">{{ q.prompt }}</p>
+  {# 内側の繰返しの番号と混ざらないよう、設問の番号を先に取っておく（name が同じ選択肢は1つだけ選べる） #}
+  {% set question_index = loop.index0 %}
   <fieldset>
     <legend>解答群</legend>
     {% for choice in q.choices %}
-    <label><input type="radio" name="p{{ loop.index0 }}-{{ q.key }}" value="{{ choice.label }}"> <b>{{ choice.label }}</b>　<span>{{ choice.text }}</span></label>
+    <label><input type="radio" name="p{{ question_index }}-{{ q.key }}" value="{{ choice.label }}"> <b>{{ choice.label }}</b>　<span>{{ choice.text }}</span></label>
     {% endfor %}
   </fieldset>
   <button type="button" class="button answer-button" disabled>解答する</button>
@@ -146,7 +150,8 @@
 
 <p class="note related-links">関連：{% for other in algo.related %}<a href="{{ url(other.path) }}">{{ other.title }}</a>{% if not loop.last %}　／　{% endif %}{% endfor %}　／　<a href="{{ url('/guide/notation/') }}">擬似言語の書き方 早見表</a></p>
 
-{% if has_mock_nav %}
+{# 最後の問題では、解答後の案内（after_last）に模試へのリンクがあるので出さない #}
+{% if has_mock_nav and next_path %}
 <p class="mock-cta">力試し：本番と同じ形式の<a href="{{ url('/mock/sample/') }}">無料サンプル模試（16問・80分）</a>もあります。</p>
 {% endif %}
 

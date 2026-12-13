@@ -29,7 +29,7 @@
 
 <div class="progress-box" id="progress-box" data-progress-scope="{% for group in algo.sets %}{{ group.id }}/ {% endfor %}" hidden></div>
 {% for group in algo.sets %}
-<h2 id="{{ group.pace }}">練習問題 <span class="badge pace-{{ group.pace }}">{{ group.pace_name }}</span>（{{ group.problems | length }}問）</h2>
+<h2 id="{{ group.pace }}">練習問題 <span class="badge pace-{{ group.pace }}">{{ group.pace_name }}</span>（{% if group.extras %}全{{ group.problems | length + group.extras | length }}問：はじめの{{ group.problems | length }}問＋追加{{ group.extras | length }}問{% else %}{{ group.problems | length }}問{% endif %}）</h2>
 <p class="note">{{ group.pace_note }}。レベル：{{ group.level_name }}</p>
 <ol class="problem-list">
   {% for p in group.problems %}<li><a href="{{ url(p.path) }}">問題{{ p.number }}</a>　<span>{{ p.call }}</span></li>{% endfor %}
