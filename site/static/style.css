@@ -303,6 +303,16 @@ pre code { border: none; padding: 0; background: none; }
 .giji-code tr.step-line td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
 .time-note { margin: 0.4rem 0 0; }
 
+/* トレース表：狭い画面では、値がずっと同じ列をたたむ（印を付けるのは app.js の foldConstants） */
+.const-note { display: none; }
+@media (max-width: 40rem) {
+  .const-note { display: block; margin: 0.4rem 0; font-family: var(--mono); font-size: 0.78rem; overflow-wrap: anywhere; }
+  .const-note .chip { display: block; min-height: 2.5rem; margin-top: 0.3rem; }
+  .trace-compact:not(.show-const) .giji-trace .const-col:not(.focus-col) { display: none; }
+  .trace-compact .giji-trace th, .trace-compact .giji-trace td { padding-left: 0.3rem; padding-right: 0.3rem; }
+  .trace-compact .giji-trace th:nth-child(3), .trace-compact .giji-trace td:nth-child(3) { white-space: normal; min-width: 5.6em; max-width: 6.4em; font-size: 0.7rem; line-height: 1.35; }
+}
+
 /* 最後の設問のすぐ下の「次の問題」と、セットの終わりの案内 */
 .next-near { margin: 0.8rem 0 0; }
 .next-near .button { padding: 0.55rem 1.2rem; }

@@ -36,20 +36,73 @@
   // ---- 横スクロールの案内 ----
   function markScrollable() {
     all('.scroll-x').forEach(function (box) {
-      var hint = box.previousElementSibling;
-      var has = hint && hint.classList.contains('scroll-hint');
+      // 表との間に「1ステップずつ表示」のボタンが入ることがあるので、付けた案内は覚えておく
+      var hint = box.scrollHint;
+      var before = box.previousElementSibling;
+      if (!hint && before && before.classList.contains('scroll-hint')) hint = box.scrollHint = before;
       var needs = box.scrollWidth > box.clientWidth + 4;
-      if (needs && !has) {
-        hint = document.createElement('p');
+      if (needs && !hint) {
+        hint = box.scrollHint = document.createElement('p');
         hint.className = 'scroll-hint';
         hint.textContent = '← 横にスクロールできます →';
         box.parentNode.insertBefore(hint, box);
-      } else if (!needs && has) {
+      } else if (!needs && hint) {
         hint.parentNode.removeChild(hint);
+        box.scrollHint = null;
       }
     });
   }
-  markScrollable();
+
+  // ---- トレース表：狭い画面では、値がずっと同じ列をたたむ ----
+  // ここでは印（const-col）と、表の上の値の行を付けるだけ。隠すのは style.css の狭い画面の指定なので、
+  // PC の見た目は変わらず、設問で強調している列（focus-col）は隠れない。ヒントの表（.hints の中）は対象にしない。
+  function foldConstants(wrap) {
+    var table = wrap.querySelector('.giji-trace');
+    if (!table || wrap.getAttribute('data-fold') || wrap.closest('.hints')) return;
+    var rows = all('tbody tr', table);
+    if (rows.length < 2) return;
+    wrap.setAttribute('data-fold', '1');
+    wrap.classList.add('trace-compact');
+    var same = [];
+    all('thead th[data-var]', table).forEach(function (head) {
+      var name = head.getAttribute('data-var');
+      var cells = all('[data-var="' + name + '"]', table);
+      // 「—」はその行にその変数がないという意味なので数えない。「未定義」は1つの値として数える
+      var values = cells.slice(1).map(function (cell) { return cell.textContent; })
+        .filter(function (text) { return text !== '—'; });
+      if (!values.length || values.some(function (text) { return text !== values[0]; })) return;
+      cells.forEach(function (cell) { cell.classList.add('const-col'); });
+      same.push(name + ' = ' + values[0]);
+    });
+    if (!same.length) return;
+    var note = document.createElement('p');
+    note.className = 'const-note';
+    var text = document.createElement('span');
+    text.textContent = 'ずっと同じ値：' + same.join('　');
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip';
+    function show(open) {
+      wrap.classList.toggle('show-const', open);
+      button.setAttribute('aria-expanded', open ? 'true' : 'false');
+      button.textContent = open ? '表の列をたたむ' : '表にも列を出す';
+    }
+    show(false);
+    button.addEventListener('click', function () {
+      show(!wrap.classList.contains('show-const'));
+      markScrollable();
+    });
+    note.appendChild(text);
+    note.appendChild(button);
+    wrap.parentNode.insertBefore(note, wrap.scrollHint || wrap);
+  }
+
+  function setupFolding(scope) {
+    all('.giji-trace-wrap', scope || document).forEach(foldConstants);
+    markScrollable();
+  }
+  window.TraceFold = { setup: setupFolding };
+  setupFolding(document);
   window.addEventListener('resize', markScrollable);
 
   // ---- トップページ：今日の1問 ----
@@ -231,6 +284,7 @@
       start.hidden = on;
       prev.hidden = next.hidden = showAll.hidden = label.hidden = !on;
       rows.forEach(function (row, index) { row.hidden = on && index >= at; });
+      markScrollable();                                  // 見えている行が変わると、表の幅も変わる
       if (!on) return;
       var current = rows[at - 1];
       current.classList.add('step-now');
@@ -259,7 +313,6 @@
       if (event.key === 'ArrowLeft') { event.preventDefault(); go(at - 1); }
     });
     render();
-    markScrollable();
   }
 
   // 解説ページの例題のトレース表（ヒントの表には付けない）
@@ -473,6 +526,7 @@
   function pressChip(index) {
     chips.forEach(function (chip, i) { chip.setAttribute('aria-pressed', i === index ? 'true' : 'false'); });
     applyFocus(quiz.practice[index], true);
+    markScrollable();                                    // 強調した列は、たたんであっても出る
   }
 
   // 答え合わせの共通部分。正解なら true を返す。friendly は練習形式だけ true（本番形式は顔文字なし）。

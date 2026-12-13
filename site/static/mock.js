@@ -120,6 +120,7 @@
       el('summary', { text: '行番号つきのプログラムとトレース表（全ステップ）を見る' }),
       note ? el('p', { 'class': 'note', text: note }) : null,
       el('div', { 'class': 'scroll-x', html: q.review_html })]));
+    if (window.TraceFold) window.TraceFold.setup(result);     // 狭い画面では、値がずっと同じ列をたたむ
   }
 
   // 計測用。アクセス計測（Cloudflare Web Analytics）は「ページの閲覧」しか数えられないので、
