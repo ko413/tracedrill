@@ -283,13 +283,14 @@
         return s.classList.contains('is-correct') ? null : el('a', { href: '#mock-q' + (i + 1), 'class': 'chip', text: '問' + (i + 1) });
       }).filter(Boolean);
       if (wrong.length) summary.appendChild(el('p', { 'class': 'mock-wrong' }, [document.createTextNode('見直す問題： ')].concat(wrong)));
+      // サンプル模試の会員ページの案内は、長い題材別の表より上に置く
+      if (options && options.after) summary.appendChild(options.after());
       summary.appendChild(breakdownNode(bundle, correct, options && options.linkBase));
       // 共有ボタンは無料のサンプル模試だけ（会員向けの模試には出さない）。押したときだけ X の投稿画面が開く
       if (options && options.share && window.ShareX) {
         summary.appendChild(el('p', { 'class': 'share-row' }, [window.ShareX.link(
           '擬似言語トレースドリルの無料サンプル模試（基本情報 科目B）：' + total + '問中' + score + '問正解', options.share)]));
       }
-      if (options && options.after) summary.appendChild(options.after());
       countStep('graded');
       summary.scrollIntoView();
       summary.focus({ preventScroll: true });        // キーボード・読み上げの人が、結果から読み始められるように

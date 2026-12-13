@@ -302,3 +302,8 @@ pre code { border: none; padding: 0; background: none; }
 .giji-code tr.step-line td { background: var(--mark-line); }
 .giji-code tr.step-line td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
 .time-note { margin: 0.4rem 0 0; }
+
+/* 最後の設問のすぐ下の「次の問題」と、セットの終わりの案内 */
+.next-near { margin: 0.8rem 0 0; }
+.next-near .button { padding: 0.55rem 1.2rem; }
+.set-end { margin: 0.6rem 0 0; }

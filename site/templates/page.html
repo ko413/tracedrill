@@ -12,5 +12,8 @@
 {% elif site.contact.email %}<p>メール：<a href="mailto:{{ site.contact.email }}">{{ site.contact.email }}</a></p>
 {% else %}<p>お問い合わせ窓口は準備中です。</p>{% endif %}
 {% endif %}
+{% if page.path.startswith('/guide/') and has_mock_nav %}
+<p class="mock-cta">力試し：本番と同じ形式の<a href="{{ url('/mock/sample/') }}">無料サンプル模試（16問・80分）</a>もあります。</p>
+{% endif %}
 </article>
 {% endblock %}

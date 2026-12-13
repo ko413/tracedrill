@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -792,3 +793,96 @@ def test_unset_wording_outside_trace_cells_is_left_as_it_is():
     assert ">{未設定, 1}</td>" in view["trace_html"]
     assert ">未設定</td>" not in view["trace_html"] + view["hint_steps_html"]
     assert json.dumps(snap, ensure_ascii=False) == before                     # 元のデータは書き換えない
+
+
+class _Ancestors(HTMLParser):
+    """指定した class の要素ごとに、外側の要素の class と、中のリンク・文章を集める。"""
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
+
+    def __init__(self, target):
+        super().__init__()
+        self.target, self.stack, self.found, self.inside = target, [], [], None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = (attrs.get("class") or "").split()
+        if self.inside is None and self.target in classes:
+            self.found.append({"outer": [c for _, cs, _ in self.stack for c in cs],
+                               "kinds": [k for _, _, k in self.stack if k], "links": [], "text": ""})
+            self.inside = len(self.stack)
+        if tag == "a" and self.inside is not None:
+            self.found[-1]["links"].append(attrs.get("href"))
+        if tag not in self.VOID:
+            self.stack.append((tag, classes, attrs.get("data-kind")))
+
+    def handle_endtag(self, tag):
+        while self.stack and self.stack.pop()[0] != tag:
+            pass
+        if self.inside is not None and len(self.stack) <= self.inside:
+            self.inside = None
+
+    def handle_data(self, data):
+        if self.inside is not None:
+            self.found[-1]["text"] += data
+
+
+def elements(html, css_class):
+    parser = _Ancestors(css_class)
+    parser.feed(html)
+    return parser.found
+
+
+def test_next_link_sits_right_under_the_last_result(site):
+    """次の問題：最後の設問と本番形式の結果の中（＝解答するまで隠れる所）にも置き、末尾の行き先と同じにする。"""
+    for number, href in (("01", "/q/loop-sum-001/02/"), ("03", "/#algorithms")):
+        html = (site / f"q/loop-sum-001/{number}/index.html").read_text(encoding="utf-8")
+        found = elements(html, "next-near")
+        assert [f["kinds"] for f in found] == [["practice"], ["exam"]]
+        for near in found:
+            assert "after-answer" in near["outer"] and near["links"] == [href]
+        practice = html.split('data-kind="practice"')
+        assert 'class="next-near"' in practice[-1] and all('class="next-near"' not in p for p in practice[:-1])
+        pager = html.split('<nav class="pager">')[1].split("</nav>")[0]
+        assert f'href="{href}"' in pager                                   # 末尾のリンクは残す
+
+
+def test_set_end_guides_to_the_mock_and_members_only_on_the_last_problem(site):
+    """セットの最後の問題：解き終えたあとに、模試と会員ページの短い案内。金額と顔文字は入れない。"""
+    if not (ROOT / "site" / "members" / "index.json").exists():
+        pytest.skip("site/members/ がまだありません")
+    last = (site / "q/loop-sum-001/03/index.html").read_text(encoding="utf-8")
+    found = elements(last, "set-end")
+    assert [f["kinds"] for f in found] == [["practice"], ["exam"]]
+    for guide in found:
+        assert "after-answer" in guide["outer"] and guide["links"] == ["/mock/sample/", "/members/"]
+        assert "円" not in guide["text"] and "data-kaomoji" not in guide["text"]
+    for number in ("01", "02"):
+        assert 'class="set-end' not in (site / f"q/loop-sum-001/{number}/index.html").read_text(encoding="utf-8")
+
+
+def test_every_guide_page_ends_with_the_sample_mock(site):
+    if not (ROOT / "site" / "members" / "sample.json").exists():
+        pytest.skip("site/members/ がまだありません")
+    pages = sorted((site / "guide").rglob("index.html"))
+    assert len(pages) >= 2
+    for path in pages:
+        article = path.read_text(encoding="utf-8").split("<article>")[1].split("</article>")[0]
+        tail = article.rsplit('<p class="mock-cta">', 1)
+        assert len(tail) == 2 and 'href="/mock/sample/"' in tail[1], path
+        assert tail[1].strip().endswith("</p>") and tail[1].count("</p>") == 1 and "円" not in tail[1], path
+    for name in ("about", "for-teams"):
+        assert 'class="mock-cta"' not in (site / name / "index.html").read_text(encoding="utf-8")
+
+
+def test_sample_result_shows_the_member_guide_above_the_topic_table():
+    script = (ROOT / "site" / "static" / "mock.js").read_text(encoding="utf-8")
+    grade = script[script.index("function grade("):script.index("function begin(")]
+    assert grade.index("options.after()") < grade.index("breakdownNode(")
+    upsell = script[script.index("'mock-upsell'"):script.index("会員ページを見る")]
+    assert "円" not in upsell and "Kaomoji" not in upsell
+
+
+def test_404_page_has_its_own_tab_title(site):
+    title = lambda name: re.search(r"<title>(.*?)</title>", (site / name).read_text(encoding="utf-8")).group(1)
+    assert title("404.html") == "ページが見つかりません｜テストサイト"
+    assert title("index.html") == "テストサイト｜説明"

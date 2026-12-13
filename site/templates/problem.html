@@ -8,6 +8,14 @@
       </details>
     </div>
 {% endmacro %}
+{# 最後の設問の結果のすぐ下：次へのリンク。セットの最後の問題では、模試と会員ページの案内も出す。
+   結果の枠（after-answer）の中に置くので、解答するまで見えない #}
+{% macro after_last() %}
+    <p class="next-near">{% if next_path %}<a class="button" href="{{ url(next_path) }}">次の問題 →</a>{% else %}<a class="button" href="{{ url('/') }}#algorithms">ほかのアルゴリズムへ</a>{% endif %}</p>
+    {% if not next_path and has_mock_nav %}
+    <p class="set-end note">このセットはここまでです。<a href="{{ url('/mock/sample/') }}">無料サンプル模試</a>で力試しができます。{% if has_members_nav %}毎月の模試は<a href="{{ url('/members/') }}">会員ページ</a>で解けます。{% endif %}</p>
+    {% endif %}
+{% endmacro %}
 {% block main_attrs %} class="wide"{% endblock %}
 {% block content %}
 <article class="problem" id="problem" data-mode="practice" data-problem-id="{{ group.id }}/{{ number }}" data-topic="{{ algo.topic }}">
@@ -67,6 +75,7 @@
     {# 空欄補充の結果の一覧は、上の開閉式にまとめたので、残りの解説だけを出す #}
     {% set lines = q.outcomes.rest if q.outcomes else q.explain %}
     {% if lines %}<ul>{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+    {% if loop.last %}{{ after_last() }}{% endif %}
   </div>
 </section>
 {% endfor %}
@@ -113,6 +122,7 @@
     {% set lines = exam.outcomes.rest if exam.outcomes else exam.explain %}
     {% if lines %}<ul>{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
     {% if exam.marker_line %}<p class="note">α の行は，下のトレース表（行番号つき）では {{ exam.marker_line }} 行目です。</p>{% endif %}
+    {{ after_last() }}
   </div>
 </section>
 </div>

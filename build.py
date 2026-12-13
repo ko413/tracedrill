@@ -529,7 +529,7 @@ class Builder:
         site = self.site
         # short_suffix: 題名にすでに「基本情報 科目B」が入っているページは、サイト名の後ろに重ねない
         suffix = f"（{site['exam_label']}）" if site["exam_label"] and not short_suffix else ""
-        full_title = f"{site['name']}｜{site['tagline']}" if path == "/" else f"{title}｜{site['name']}{suffix}"
+        full_title = f"{site['name']}｜{site['tagline']}" if path == "/" and filename == "index.html" else f"{title}｜{site['name']}{suffix}"
         crumbs = breadcrumbs or []
         crumb_json = json.dumps({
             "@context": "https://schema.org", "@type": "BreadcrumbList",
@@ -618,7 +618,7 @@ class Builder:
                     og_image=default_image, levels=levels, guides=guides, daily=daily, has_mock=has_mock,
                     daily_json=json.dumps(daily, ensure_ascii=False).replace("</", "<\\/"))
         self.render("404.html", "/", filename="404.html", listed=False, title="ページが見つかりません",
-                    description="お探しのページは見つかりませんでした。", og_image=default_image, noindex=True)
+                    description="お探しのページは見つかりませんでした。", og_image=default_image, noindex=True, short_suffix=True)
         self.write_extras()
 
     def frozen_problems(self, template: Template, cfg: dict, with_example: bool = True) -> tuple[list, dict]:
