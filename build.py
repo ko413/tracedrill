@@ -387,6 +387,18 @@ def exam_outcomes(exam: dict) -> dict | None:
     return found
 
 
+#: 古い保存データのトレース表にだけ残る書き方と、IPA の表記。表示のときに読み替える（保存データは変えない）
+OLD_UNSET, IPA_UNSET = "未設定", "未定義"
+
+
+def saved_trace_html(names: list, rows: list) -> str:
+    """保存してあるトレースから表を作る。値がちょうど「未設定」のセルだけを「未定義」にする。"""
+    rows = [{**row, "cells": {name: (IPA_UNSET if text == OLD_UNSET else text, changed)
+                              for name, (text, changed) in row["cells"].items()}}
+            for row in rows]
+    return trace_table_html(names, rows)
+
+
 def view_from_snapshot(snap: dict) -> dict:
     """保存しておいたデータから、ページに埋め込む HTML と JavaScript 用のデータを作る。"""
     practice = snap["practice"]
@@ -406,13 +418,13 @@ def view_from_snapshot(snap: dict) -> dict:
         # ヒントは保存済みのトレースを見せるだけ（保存データは変えない）
         "hint_frame_html": trace_table_html(trace["names"], []),
         "hint_steps": hint_steps,
-        "hint_steps_html": trace_table_html(trace["names"], trace["rows"][:hint_steps]) if hint_steps else "",
+        "hint_steps_html": saved_trace_html(trace["names"], trace["rows"][:hint_steps]) if hint_steps else "",
         "problem": {"description": snap["description"], "call": snap["call"],
                     "explanation": snap["explanation"]},
         "questions": views, "exam": exam_view, "exam_html": exam_html,
         "source_html": source_html(snap["source"]),
         "practice_html": source_html(practice["source"]),
-        "trace_html": trace_table_html(trace["names"], trace["rows"]),
+        "trace_html": saved_trace_html(trace["names"], trace["rows"]),
         "quiz_json": json.dumps({"practice": quiz, "exam": exam_quiz},
                                 ensure_ascii=False).replace("</", "<\\/"),
     }
@@ -700,7 +712,7 @@ class Builder:
             has_mock=(MEMBERS_DIR / "sample.json").exists(),
             og_image=image, breadcrumbs=[home, crumb], algo=algo, body=algo["body"],
             example={"call": example["call"], "source_html": source_html(example["source"]),
-                     "trace_html": trace_table_html(example["trace"]["names"], example["trace"]["rows"]),
+                     "trace_html": saved_trace_html(example["trace"]["names"], example["trace"]["rows"]),
                      "questions": example["questions"]},
             others=[a for a in algos if a["id"] != algo["id"]])
 

@@ -753,3 +753,42 @@ def test_every_fill_blank_page_lists_the_results_once_and_keeps_the_rest(tmp_pat
                 assert all(f"<li>{escape(line)}</li>" in html for line in exam["explain"]), path
         assert str(escape(snap["explanation"])) in page          # 下の「解説」欄の文章
     assert checked > 500
+
+
+def build_published(out):
+    """公開中の問題（problems/）と本番の設定でビルドする。--frozen なので problems/ には何も書かない。"""
+    assert build.main(["--config", str(ROOT / "site.yaml"), "--out", str(out),
+                       "--frozen", "--no-ogp", "--no-validate"]) == 0
+    return {path.relative_to(out).as_posix(): path.read_text(encoding="utf-8") for path in out.rglob("*.html")}
+
+
+def test_old_unset_wording_is_replaced_only_in_trace_cells_of_published_pages(tmp_path, monkeypatch):
+    new = build_published(tmp_path / "new")
+    with monkeypatch.context() as patch:
+        patch.setattr(build, "saved_trace_html", build.trace_table_html)      # 置き換えないビルド
+        old = build_published(tmp_path / "old")
+    cell = re.compile(r"(<td[^>]*>)未設定(</td>)")
+    assert any(cell.search(page) for name, page in old.items() if name.startswith("q/"))   # 古いデータが実際にある
+    assert not [name for name, page in new.items() if cell.search(page)]
+    # セルの置き換えのほかは、全ページが1文字も変わらない
+    assert new.keys() == old.keys()
+    assert not [name for name in new if new[name] != cell.sub(r"\g<1>未定義\g<2>", old[name])]
+
+
+def test_unset_wording_outside_trace_cells_is_left_as_it_is():
+    snap = json.loads((ROOT / "problems" / "array-reverse-001" / "01.json").read_text(encoding="utf-8"))
+    snap["description"] = snap["explanation"] = "未設定"
+    snap["practice"]["questions"][0]["prompt"] = "未設定"
+    snap["practice"]["questions"][0]["choices"][0]["text"] = "未設定"
+    snap["exam"]["body"] = ["未設定"]
+    name = snap["trace"]["names"][0]
+    snap["trace"]["rows"][0]["cells"][name] = ["{未設定, 1}", False]          # ちょうど「未設定」ではない値
+    snap["trace"]["rows"][1]["cells"][name] = ["未設定", False]
+    before = json.dumps(snap, ensure_ascii=False)
+    view = build.view_from_snapshot(snap)
+    assert view["problem"]["description"] == view["problem"]["explanation"] == "未設定"
+    assert view["questions"][0]["prompt"] == view["questions"][0]["choices"][0]["text"] == "未設定"
+    assert view["exam"]["body"] == ["未設定"]
+    assert ">{未設定, 1}</td>" in view["trace_html"]
+    assert ">未設定</td>" not in view["trace_html"] + view["hint_steps_html"]
+    assert json.dumps(snap, ensure_ascii=False) == before                     # 元のデータは書き換えない
