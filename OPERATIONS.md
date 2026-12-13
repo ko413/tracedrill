@@ -138,7 +138,7 @@ git commit -m "YYYY-MM の模試と先行公開"
 git push
 ```
 
-GitHub の Actions が緑になるまで待ちます（2〜3分）。
+GitHub の Actions が緑になるまで待ちます（2〜3分）。「7. push のあとの確認」のコマンドなら、反映を待つところから自動です。
 
 ### F. 公開後の確認と、note の公開（5分・続けて行う）
 
@@ -308,3 +308,31 @@ git add site/members && git status && git commit -m "第1回の単品販売" && 
 - `mock.js`、`tools/members.py` の `mock`・`early`、`site/members/data/` は変更不要。
 
 詳しい手順は `MIGRATION_B.md` にあります。
+
+## 7. push のあとの確認（毎回）
+
+push したら、次の1行を実行します（Claude Code には「公開後の確認をして」と頼めます）。反映されていれば1分ほどです。
+
+```
+python tools/postdeploy_check.py
+```
+
+- 手元のビルドと公開中のファイルが一致するまで待ち（30秒おき、最大10分）、GitHub Actions の結果を表示してから、
+  Chrome と WebKit（Safari に近い仕組み）で公開サイトを確かめます。最後に OK・NG の一覧が出ます。
+- NG の画面は `/tmp/tracedrill-postdeploy-日時/` に保存され、場所が一覧に出ます。
+- 会員ページは入口が開くことだけを見ます（合言葉は使いません）。アクセス計測の通信は止めるので、数字には数えられません。
+  模試を開いたり採点したりした後の画面は、この確認には含まれません。月初の「F. 公開後の確認」は、これまでどおり手で行います。
+- 「一致しない」が出たら：push したか、Actions が緑か、手元にコミットしていない変更がないかを確かめます。
+  直前に確認したばかりでなければ、時間をおいてもう一度実行します。
+- すぐに今の公開サイトだけを確かめたいときは `python tools/postdeploy_check.py --wait 0`。
+- 変更ごとの確認は `tools/postdeploy_checks/` にファイルを足します（書き方は、中の `001_hints_step_by_step.py` を参照）。
+
+**準備（パソコンごとに1回）**
+
+```
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m playwright install webkit
+```
+
+Chrome は、パソコンに入っている Google Chrome を使います。WebKit が入っていないときは、入れ方を表示して Chrome だけで確かめます。

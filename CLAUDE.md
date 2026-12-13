@@ -29,6 +29,10 @@
 3. `python tools/preflight.py --quick` が「すべて OK」であることを確かめる（始める前から NG なら、まずそれを報告する）。
 4. 頼まれたことを1文で言い直し、変えるファイルと変えないファイルを先に示してから始める。
 5. 終わったら、`python tools/preflight.py` → コミット → `PDCA_LOG.md` に1行。push は運営者に確認してから。
+6. push のあとは、`python tools/postdeploy_check.py` で公開サイトを確認する。運営者に「公開後の確認をして」と頼まれたら、これを実行して、
+   OK・NG の件数と、NG の項目・画面のファイルの場所を報告する。NG を直すのは、運営者の了承を得てから。
+   - 画面や動きを変えたら、その変更の確認を `tools/postdeploy_checks/` に1ファイル足す。
+   - 合言葉は使わない。この道具と Playwright は GitHub Actions では使わない（`requirements.txt` に足さない）。
 
 ## してはいけないこと
 

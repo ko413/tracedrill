@@ -1,0 +1,3 @@
+# 手元の確認用（公開後の確認 tools/postdeploy_check.py）。GitHub Actions では使わない
+-r requirements.txt
+playwright
