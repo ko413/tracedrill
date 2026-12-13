@@ -87,6 +87,11 @@ pre code { border: none; padding: 0; background: none; }
 .is-correct .verdict { color: var(--ok); }
 .is-wrong .verdict { color: var(--ng); }
 .result ul { padding-left: 1.2rem; }
+.outcomes { margin: 0.6rem 0; overflow-wrap: anywhere; }
+.outcome-chosen { font-weight: 700; margin: 0.4rem 0; }
+.outcome-list summary { cursor: pointer; font-size: 0.92rem; color: var(--accent); padding: 0.4rem 0; }
+.outcome-list ul { margin: 0.3rem 0; }
+.outcome-list li { margin: 0.3rem 0; }
 .score { font-weight: 700; }
 .focus-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .pager { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 2.5rem; flex-wrap: wrap; }

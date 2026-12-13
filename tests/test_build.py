@@ -634,3 +634,122 @@ def test_problem_page_is_ready_for_two_columns_step_trace_and_answer_time(site):
     assert "step-controls" not in problem and 'class="giji-trace"' in problem
     mock = (ROOT / "site" / "static" / "mock.js").read_text(encoding="utf-8")
     assert "stopwatch" not in mock and "解答までの時間" not in mock                    # 模試の時間表示とは別のもの
+
+
+def test_fill_blank_shows_each_choice_result_only_after_answering(site):
+    page = (site / "q/loop-sum-001/01/index.html").read_text(encoding="utf-8")
+    quiz = json.loads(re.search(r'id="quiz-data">(.*?)</script>', page, re.S).group(1))
+    practice = page.split('id="mode-practice"')[1].split('id="mode-exam"')[0]
+    block = practice.split('class="outcomes"')[1].split("</details>")[0]
+    # 解答後にだけ表示する枠（.after-answer）の中にあり、その前には出ていない
+    assert practice.index('class="result after-answer"') < practice.index('class="outcomes"')
+    assert "実行結果を見る" not in practice.split('class="result after-answer"')[0]
+    # 一覧は閉じた状態で、4つすべて。選んだ誤答の文は3つで、どれも隠してある
+    assert '<details class="outcome-list">' in block and "<summary>" in block
+    assert block.count("<li>") == 4 and block.count("（正解）</li>") == 1
+    sentences = re.findall(r'<p class="outcome-chosen" data-choice="(.)" hidden>(.*?)</p>', block)
+    assert len(sentences) == 3 and quiz["practice"][0]["answer"] not in [label for label, _ in sentences]
+    assert all("正しくは" in text or "正しい選択肢では" in text for _, text in sentences)
+    css = (site / "static" / "style.css").read_text(encoding="utf-8")
+    assert ".problem.js .after-answer" in css
+    # 本番形式（プログラムの空欄）にも同じ表示がある
+    exam = page.split('id="mode-exam"')[1].split('class="review"')[0]
+    assert exam.index('class="result after-answer"') < exam.index('class="outcomes"')
+    assert exam.split('class="outcomes"')[1].split("</details>")[0].count("<li>") == exam.count('name="exam"')
+
+
+def test_other_question_types_have_no_choice_results(site):
+    page = (site / "q/loop-sum-001/02/index.html").read_text(encoding="utf-8")     # 偶数番は戻り値の設問
+    practice = page.split('id="mode-practice"')[1].split('id="mode-exam"')[0]
+    assert 'class="outcomes"' not in practice
+    exam = json.loads((ROOT / "problems" / "loop-sum-001" / "02.json").read_text(encoding="utf-8"))["exam"]
+    assert build.exam_outcomes({**exam, "form": "statement"}) is None
+
+
+def test_every_saved_fill_blank_has_a_result_for_every_choice():
+    found = 0
+    for path in sorted((ROOT / "problems").glob("*/[0-9]*.json")):
+        snap = json.loads(path.read_text(encoding="utf-8"))
+        for question in snap["practice"]["questions"]:
+            if question["type"] == "fill_blank":
+                assert len(build.practice_outcomes(question)["rows"]) == len(question["choices"]), path
+                found += 1
+            else:
+                assert build.practice_outcomes(question) is None
+        exam = snap.get("exam")
+        if exam and exam["form"] == "program_blank":
+            assert len(build.exam_outcomes(exam)["rows"]) == len(exam["choices"]), path
+    assert found > 0
+
+
+def test_choice_result_sentences():
+    lines = ["それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。", "「a」→ 戻り値は 3（正解）", "「b」→ 戻り値は 5", "「c」→ 途中で止まる（配列の範囲外）",
+             "「d」→ 繰返しが終わらない"]
+    rows = build.choice_outcomes([(label, f"「{t}」") for label, t in zip("アイウエ", "abcd")], lines, "ア")["rows"]
+    assert rows[0]["sentence"] is None
+    assert rows[1]["sentence"] == "この選択肢を入れると、戻り値は 5 になります（正しくは 3）"
+    assert rows[2]["result"] == "この選択肢では実行中にエラーになります"
+    assert rows[2]["sentence"].startswith("この選択肢では実行中にエラーになります")
+    assert rows[3]["sentence"] == "この選択肢を入れると、繰返しが終わりません（正しくは 戻り値は 3）"
+    assert build.choice_outcomes([("ア", "「z」")], lines, "ア") is None
+
+
+def test_only_an_exactly_matching_list_is_taken_out_of_the_explanation():
+    heading = "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。"
+    choices = [("ア", "「a」"), ("イ", "「b」")]
+    block = [heading, "「a」→ 戻り値は 3（正解）", "「b」→ 戻り値は 5"]
+    assert build.choice_outcomes(choices, ["前の文", *block, "後の文"], "ア")["rest"] == ["前の文", "後の文"]
+    for broken in (block[1:],                                   # 見出しがない
+                   [heading, block[1]],                         # 行が足りない
+                   [heading, block[1], "別の文", block[2]],     # 間に別の文がある
+                   [*block, *block]):                           # 一覧が2つある
+        assert build.choice_outcomes(choices, broken, "ア") is None
+
+
+def test_every_fill_blank_page_lists_the_results_once_and_keeps_the_rest(tmp_path):
+    """公開する全ページ（保存済みの問題を読むだけ）で確かめる。"""
+    from markupsafe import escape
+
+    dist = tmp_path / "dist"
+    assert build.main(["--config", str(ROOT / "site.yaml"), "--out", str(dist),
+                       "--problems", str(ROOT / "problems"), "--frozen", "--no-ogp", "--no-validate"]) == 0
+
+    def check(result_html, explain_lines, shown_choices):
+        assert result_html.count('class="outcome-list"') == 1
+        assert "実際に動かした結果は次のとおりです" not in result_html      # 古い一覧の見出し
+        for shown in shown_choices:                                       # どの選択肢の結果も1回だけ
+            assert result_html.count(str(escape(shown)) + "</code> → ") == 1
+            assert str(escape(shown + "→ ")) not in result_html
+        start = next(i for i, line in enumerate(explain_lines) if build.OUTCOME_HEADING.fullmatch(line))
+        for line in explain_lines[:start] + explain_lines[start + 1 + len(shown_choices):]:
+            assert f"<li>{escape(line)}</li>" in result_html
+        assert "<strong>正解：" in result_html
+
+    checked = 0
+    pages = sorted((dist / "q").glob("*/*/index.html"))     # 出力した問題ページすべて
+    assert len(pages) > 700
+    for file in pages:
+        path = ROOT / "problems" / file.parent.parent.name / f"{file.parent.name}.json"
+        snap = json.loads(path.read_text(encoding="utf-8"))
+        page = file.read_text(encoding="utf-8")
+        results = [part.split("</section>")[0] for part in page.split('class="result after-answer"')[1:]]
+        questions = snap["practice"]["questions"]
+        for question, html in zip(questions, results):
+            if question["type"] == "fill_blank":
+                check(html, question["explain"], [f"「{c['text']}」" for c in question["choices"]])
+                checked += 1
+            else:
+                assert all(f"<li>{escape(line)}</li>" in html for line in question["explain"]), path
+        exam = snap.get("exam")
+        if exam:
+            html = results[len(questions)]
+            if exam["form"] == "program_blank":
+                names = exam["blanks"]
+                check(html, exam["explain"], [
+                    "，".join(f"{b}「{t}」" if len(names) > 1 else f"「{t}」" for b, t in zip(names, c["texts"]))
+                    for c in exam["choices"]])
+                checked += 1
+            else:
+                assert all(f"<li>{escape(line)}</li>" in html for line in exam["explain"]), path
+        assert str(escape(snap["explanation"])) in page          # 下の「解説」欄の文章
+    assert checked > 500

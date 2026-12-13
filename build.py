@@ -305,17 +305,99 @@ def daily_item(snap: dict, title: str, level_name: str, path: str) -> dict | Non
     return None
 
 
+# ---- 空欄補充：各選択肢を入れたときの実行結果 ----
+
+#: 保存してある解説の一覧の見出し（練習形式は「、」、本番形式は「，」）
+OUTCOME_HEADING = re.compile("それぞれの選択肢を空欄に入れて[、，]実際に動かした結果は次のとおりです。")
+
+
+def _result_sentence(chosen: str, correct: str) -> str:
+    """誤った選択肢を選んだ人に見せる文。chosen・correct は解説に保存してある実行結果の文。"""
+    value = "戻り値は "
+    right = correct[len(value):] if chosen.startswith(value) and correct.startswith(value) else correct
+    if chosen.startswith("途中で止まる"):
+        return f"この選択肢では実行中にエラーになります（正しい選択肢では、{correct} になります）"
+    if chosen == "繰返しが終わらない":
+        head = "この選択肢を入れると、繰返しが終わりません"
+    elif chosen == "プログラムとして成り立たない":
+        head = "この選択肢を入れると、プログラムとして成り立ちません"
+    elif chosen == "何も返さない":
+        head = "この選択肢を入れると、何も返しません"
+    else:
+        head = f"この選択肢を入れると、{chosen} になります"
+    return f"{head}（正しくは {right}）"
+
+
+def choice_outcomes(choices: list, explain_lines: list, answer_label: str) -> dict | None:
+    """選択肢ごとの実行結果を、保存済みの解説の一覧（「選択肢」→ 結果）から取り出す。
+
+    問題を作り直して実行し直すと、テンプレートを直したあとは保存済みの問題と一致しないことがある。
+    解説の一覧は問題と一緒に固定されているので、画面の内容が食い違うことがない。
+    choices は (記号, 一覧の行の中での表し方) の並び。
+
+    一覧は「見出しの1行＋選択肢の数だけ続く結果の行」。この形がそのまま見つかったときだけ、
+    結果（rows）と、一覧を除いた残りの解説（rest）を返す。少しでも違えば None を返し、
+    画面には保存してある解説をそのまま出す（解説のほかの文章を消さないことを優先する）。
+    """
+    heads = [i for i, line in enumerate(explain_lines) if OUTCOME_HEADING.fullmatch(line)]
+    if len(heads) != 1:
+        return None
+    start, end = heads[0], heads[0] + 1 + len(choices)
+    block = explain_lines[start + 1:end]
+    results = {}
+    for label, shown in choices:
+        head = f"{shown}→ "
+        found = [line for line in block if line.startswith(head)]
+        if len(found) != 1:
+            return None
+        results[label] = (shown, found[0][len(head):].removesuffix("（正解）"))
+    if len(block) != len(choices) or len(results) != len(choices) or answer_label not in results:
+        return None
+    correct = results[answer_label][1]
+    rows = []
+    for label, (shown, result) in results.items():
+        error = result.startswith("途中で止まる")
+        rows.append({
+            "label": label, "shown": shown, "correct": label == answer_label,
+            "result": "この選択肢では実行中にエラーになります" if error else result,
+            "sentence": None if label == answer_label else _result_sentence(result, correct),
+        })
+    return {"rows": rows, "rest": explain_lines[:start] + explain_lines[end:]}
+
+
+def practice_outcomes(question: dict) -> dict | None:
+    if question["type"] != "fill_blank":
+        return None
+    return choice_outcomes([(c["label"], f"「{c['text']}」") for c in question["choices"]],
+                           question["explain"], question["answer_label"])
+
+
+def exam_outcomes(exam: dict) -> dict | None:
+    """本番形式は、プログラムに空欄がある型だけ。文の読点は本番形式に合わせて「，」にする。"""
+    if exam["form"] != "program_blank":
+        return None
+    choices = [(c["label"], "，".join(f"{b}「{t}」" if len(exam["blanks"]) > 1 else f"「{t}」"
+                                     for b, t in zip(exam["blanks"], c["texts"])))
+               for c in exam["choices"]]
+    found = choice_outcomes(choices, exam["explain"], exam["answer_label"])
+    if found:
+        for row in found["rows"]:
+            if row["sentence"]:
+                row["sentence"] = row["sentence"].replace("、", "，", 1)    # 文の区切りの読点だけ
+    return found
+
+
 def view_from_snapshot(snap: dict) -> dict:
     """保存しておいたデータから、ページに埋め込む HTML と JavaScript 用のデータを作る。"""
     practice = snap["practice"]
     quiz = [{"type": q["type"], "answer": q["answer_label"], "answerText": q["answer"], **q["focus"]}
             for q in practice["questions"]]
-    views = [{**q, "key": q["type"]} for q in practice["questions"]]
+    views = [{**q, "key": q["type"], "outcomes": practice_outcomes(q)} for q in practice["questions"]]
     exam = snap.get("exam")
     exam_view, exam_quiz, exam_html = None, None, ""
     if exam:
         markers = {int(line): mark for line, mark in exam["markers"].items()}
-        exam_view = {**exam, "marker_line": next(iter(markers), None)}
+        exam_view = {**exam, "marker_line": next(iter(markers), None), "outcomes": exam_outcomes(exam)}
         exam_quiz = {"answer": exam["answer_label"], **exam["focus"]}
         exam_html = source_html(exam["source"], numbered=False, markers=markers)
     trace = snap["trace"]
@@ -632,6 +714,10 @@ class Builder:
                 view = view_from_snapshot(entry["snap"])
                 if not view["questions"]:
                     self.warnings.append(f"{item['id']} 問題{entry['number']}: 出せる設問がありません")
+                exam = view["exam"]
+                if (any(q["type"] == "fill_blank" and not q["outcomes"] for q in view["questions"])
+                        or (exam and exam["form"] == "program_blank" and not exam["outcomes"])):
+                    self.warnings.append(f"{item['id']} 問題{entry['number']}: 選択肢ごとの実行結果を取り出せません")
                 indexed = position < len(item["problems"])
                 call = view["problem"]["call"] or ""
                 page_image = image

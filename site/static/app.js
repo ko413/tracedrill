@@ -489,6 +489,8 @@
       else if (radio.checked) row.classList.add('is-chosen-wrong');
     });
     section.querySelector('.answer-button').hidden = true;
+    // 空欄補充：選んだ誤りの選択肢の実行結果だけを出す
+    all('.outcome-chosen', section).forEach(function (el) { el.hidden = el.getAttribute('data-choice') !== chosen.value; });
     return ok;
   }
 

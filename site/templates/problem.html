@@ -1,4 +1,13 @@
 {% extends "base.html" %}
+{% macro outcome_block(outcomes) %}
+    <div class="outcomes">
+      {% for row in outcomes.rows if row.sentence %}<p class="outcome-chosen" data-choice="{{ row.label }}" hidden>{{ row.sentence }}</p>{% endfor %}
+      <details class="outcome-list">
+        <summary>各選択肢を入れたときの実行結果を見る</summary>
+        <ul>{% for row in outcomes.rows %}<li><b>{{ row.label }}</b>　<code>{{ row.shown }}</code> → {{ row.result }}{% if row.correct %}（正解）{% endif %}</li>{% endfor %}</ul>
+      </details>
+    </div>
+{% endmacro %}
 {% block main_attrs %} class="wide"{% endblock %}
 {% block content %}
 <article class="problem" id="problem" data-mode="practice" data-problem-id="{{ group.id }}/{{ number }}" data-topic="{{ algo.topic }}">
@@ -54,7 +63,10 @@
   <div class="result after-answer" aria-live="polite">
     <p class="verdict"></p>
     <p><strong>正解：{{ q.answer_label }}　{{ q.answer }}</strong></p>
-    <ul>{% for line in q.explain %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% if q.outcomes %}{{ outcome_block(q.outcomes) }}{% endif %}
+    {# 空欄補充の結果の一覧は、上の開閉式にまとめたので、残りの解説だけを出す #}
+    {% set lines = q.outcomes.rest if q.outcomes else q.explain %}
+    {% if lines %}<ul>{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
   </div>
 </section>
 {% endfor %}
@@ -97,7 +109,9 @@
   <div class="result after-answer" aria-live="polite">
     <p class="verdict"></p>
     <p><strong>正解：{{ exam.answer_label }}　{{ exam.answer_text }}</strong></p>
-    <ul>{% for line in exam.explain %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% if exam.outcomes %}{{ outcome_block(exam.outcomes) }}{% endif %}
+    {% set lines = exam.outcomes.rest if exam.outcomes else exam.explain %}
+    {% if lines %}<ul>{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
     {% if exam.marker_line %}<p class="note">α の行は，下のトレース表（行番号つき）では {{ exam.marker_line }} 行目です。</p>{% endif %}
   </div>
 </section>
