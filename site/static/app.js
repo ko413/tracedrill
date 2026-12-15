@@ -197,9 +197,34 @@
     return node;
   }
 
+  // ---- トップの「ここから始める／続きから」 ----
+  // 学習順（ページの中の route-data）と、この端末の学習記録だけで行き先を決める。外へは何も送らない。
+  // 続きは「最後に解いた問題より後ろの、最初の未着手」。全部解いてあれば要復習、それもなければ先頭。
+  function paintResume(P) {
+    var link = document.getElementById('resume-link');
+    var data = document.getElementById('route-data');
+    if (!link || !data) return;
+    var ids = [];
+    JSON.parse(data.textContent).forEach(function (set) {
+      for (var n = 1; n <= set[1]; n++) ids.push(set[0] + '/' + (n < 10 ? '0' : '') + n);
+    });
+    var last = P.latest(ids);
+    var target = ids[0];
+    if (last) {
+      var at = ids.indexOf(last);
+      var ahead = ids.slice(at + 1).concat(ids.slice(0, at + 1));
+      target = ahead.filter(function (id) { return !P.get(id); })[0] ||
+        ahead.filter(function (id) { return P.get(id) === 'ng'; })[0] || ids[0];
+    }
+    link.textContent = last ? '続きから' : 'ここから始める';
+    link.setAttribute('href', problemPath(target));
+  }
+
+  // ---- 学習記録の表示の更新 ----
   function paintProgress() {
     var P = window.Progress;
     if (!P) return;
+    paintResume(P);
     all('.progress-mark, .progress-count').forEach(function (node) { node.parentNode.removeChild(node); });
     // 解説ページの問題リスト：問題ごとに印
     all('.problem-list a').forEach(function (link) {

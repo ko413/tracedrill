@@ -9,6 +9,7 @@
      Progress.get(id) → 'ok' / 'ng' / null
      Progress.summary() → {done, ok, ng}
      Progress.review() → 要復習の識別子（並び順は識別子の順）
+     Progress.latest(ids) → ids のうち、最後に解いた識別子（なければ null）
      Progress.clear()
 */
 (function () {
@@ -86,6 +87,16 @@
         if (r === 'ok') ok += 1; else if (r === 'ng') ng += 1;
       });
       return { ok: ok, ng: ng };
+    },
+    // ids（学習順に並んだ識別子）のうち、最後に解いたもの。同じ時刻なら、並びが後ろのほう
+    latest: function (ids) {
+      var data = read(), best = null, when = -1;
+      ids.forEach(function (id) {
+        if (!result(data, id)) return;
+        var t = Number(data[id].t) || 0;
+        if (t >= when) { best = id; when = t; }
+      });
+      return best;
     },
     clear: function () {
       memory = null;

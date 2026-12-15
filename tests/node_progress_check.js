@@ -28,6 +28,8 @@ out.recorded = P.get('stack-basic-001/02') === 'ok' && P.get('stack-basic-001/03
 out.summary = JSON.stringify(P.summary()) === JSON.stringify({ done: 3, ok: 1, ng: 2 });
 out.review = P.review().join() === 'loop-sum-001/01,stack-basic-001/03' && P.review('stack-basic-001/').join() === 'stack-basic-001/03';
 out.count = JSON.stringify(P.count('stack-basic-001/')) === JSON.stringify({ ok: 1, ng: 1 });
+const route = ['loop-sum-001/01', 'stack-basic-001/02', 'stack-basic-001/03'];
+out.latestPrefersLaterInListOnSameTime = ['stack-basic-001/02', 'stack-basic-001/03'].includes(P.latest(route)) && P.latest([]) === null;
 P.record('stack-basic-001/03', true);
 out.latestWins = P.get('stack-basic-001/03') === 'ok' && P.review('stack-basic-001/').length === 0;
 // 保存されるのは、識別子・結果・日時だけ

@@ -11,7 +11,7 @@
 {# 最後の設問の結果のすぐ下：次へのリンク。セットの最後の問題では、模試と会員ページの案内も出す。
    結果の枠（after-answer）の中に置くので、解答するまで見えない #}
 {% macro after_last() %}
-    <p class="next-near">{% if next_path %}<a class="button" href="{{ url(next_path) }}">次の問題 →</a>{% else %}<a class="button" href="{{ url('/') }}#algorithms">ほかのアルゴリズムへ</a>{% endif %}</p>
+    <p class="next-near">{% if next_path %}<a class="button" href="{{ url(next_path) }}">次の問題 →</a>{% else %}<a class="button" href="{{ url(end_path) }}">{{ end_label }}</a>{% endif %}</p>
     {% if not next_path and has_mock_nav %}
     <p class="set-end note">このセットはここまでです。<a href="{{ url('/mock/sample/') }}">無料サンプル模試</a>で力試しができます。{% if has_members_nav %}毎月の模試は<a href="{{ url('/members/') }}">会員ページ</a>で解けます。{% endif %}</p>
     {% endif %}
@@ -164,7 +164,7 @@
 <nav class="pager">
   {% if prev_path %}<a href="{{ url(prev_path) }}">← 前の問題</a>{% else %}<span></span>{% endif %}
   <a href="{{ url(algo.path) }}#{{ group.pace }}">{{ algo.title }}の一覧</a>
-  {% if next_path %}<a class="button" href="{{ url(next_path) }}">次の問題 →</a>{% else %}<a class="button" href="{{ url('/') }}#algorithms">ほかのアルゴリズムへ</a>{% endif %}
+  {% if next_path %}<a class="button" href="{{ url(next_path) }}">次の問題 →</a>{% else %}<a class="button" href="{{ url(end_path) }}">{{ end_label }}</a>{% endif %}
 </nav>
 </article>
 <script type="application/json" id="quiz-data">{{ quiz_json | safe }}</script>

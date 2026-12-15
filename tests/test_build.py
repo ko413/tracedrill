@@ -834,7 +834,7 @@ def elements(html, css_class):
 
 def test_next_link_sits_right_under_the_last_result(site):
     """次の問題：最後の設問と本番形式の結果の中（＝解答するまで隠れる所）にも置き、末尾の行き先と同じにする。"""
-    for number, href in (("01", "/q/loop-sum-001/02/"), ("03", "/#algorithms")):
+    for number, href in (("01", "/q/loop-sum-001/02/"), ("03", "/q/while-gcd-002/01/")):    # 03 はじっくりの最後 → 次の題材
         html = (site / f"q/loop-sum-001/{number}/index.html").read_text(encoding="utf-8")
         found = elements(html, "next-near")
         assert [f["kinds"] for f in found] == [["practice"], ["exam"]]

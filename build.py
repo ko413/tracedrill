@@ -44,6 +44,7 @@ DAILY_PER_SET = 5          # 1つの問題セットから「今日の1問」に�
 CHOICE_LABELS = "アイウエオカキクケコ"
 QUESTION_ORDER = {"fill_blank": 0, "var_at_line": 1, "exec_count": 2, "return_value": 3}
 PLACEHOLDER_URL = "https://example.com"
+START_ALGO = "loop-sum-001"  # 最初に解く題材（いちばん基本の形）。トップの「ここから始める」と学習順の始まり
 
 DEFAULTS = {
     "name": "擬似言語トレースドリル", "exam_label": "", "tagline": "", "description": "",
@@ -118,6 +119,23 @@ def related_guides(algo: dict, guides: list) -> list:
     """題材のタグに合う読み方ガイド。トレース表の書き方と、書き方の早見表は必ず入れる。"""
     wanted = {name for name, tags in GUIDE_TAGS.items() if tags & set(algo["tags"])} | {"trace-table", "notation"}
     return [g for g in guides if g["path"].strip("/").split("/")[-1] in wanted]
+
+
+def learning_order(algos: list) -> list:
+    """題材を解いていく順（セットの最後の「次の題材」と、トップの「続きから」が使う）。
+
+    START_ALGO から始めて、残りのうち レベルが低いもの → 直前の題材と共通のタグが多いもの → 題名、の順に選ぶ。
+    1本道なので、行き先が行ったり来たりせず、すべての題材を1回ずつ通る。
+    """
+    rest = sorted(algos, key=lambda a: (a["level"], a["title"]))
+    order: list = []
+    following = next((a for a in rest if a["id"] == START_ALGO), rest[0] if rest else None)
+    while following:
+        order.append(following)
+        rest.remove(following)
+        tags = set(following["tags"]) - COMMON_TAGS
+        following = min(rest, key=lambda a: (a["level"], -len(tags & set(a["tags"])), a["title"]), default=None)
+    return order
 
 
 # ---- 問題の選び方 ----
@@ -583,6 +601,9 @@ class Builder:
         for algo in algos:
             algo["related"] = related_algos(algo, algos)
             algo["guides"] = related_guides(algo, guides)
+        route = learning_order(algos)
+        for algo, following in zip(route, route[1:] + [None]):
+            algo["following"] = following
         for algo in algos:
             self.build_algo(algo, algos)
         self.build_simple("about", "/about/", default_image, show_contact=True)
@@ -614,8 +635,14 @@ class Builder:
         if not daily:
             self.warnings.append("トップの「今日の1問」に使える問題がありません")
 
+        # 「続きから」が使う学習順：[セットの識別子, 問題数]。問題の番号は 01 から続いている
+        sets_in_order = [item for algo in route for item in algo["sets"] if item["count"]]
+        route_json = json.dumps([[item["id"], item["count"]] for item in sets_in_order])
+        start_path = (sets_in_order[0]["problems"] + sets_in_order[0]["extras"])[0]["path"] if sets_in_order else None
+
         self.render("home.html", "/", title=site["name"], description=site["description"],
                     og_image=default_image, levels=levels, guides=guides, daily=daily, has_mock=has_mock,
+                    route_json=route_json, start_path=start_path,
                     daily_json=json.dumps(daily, ensure_ascii=False).replace("</", "<\\/"))
         self.render("404.html", "/", filename="404.html", listed=False, title="ページが見つかりません",
                     description="お探しのページは見つかりませんでした。", og_image=default_image, noindex=True, short_suffix=True)
@@ -722,6 +749,7 @@ class Builder:
             label = f"（{item['pace_name']}）" if item["template"].variant_of else ""
             name = algo["title"] + label
             everything = item["problems"] + item["extras"]
+            end_path, end_label = self.after_set(algo, item)
             for position, entry in enumerate(everything):
                 view = view_from_snapshot(entry["snap"])
                 if not view["questions"]:
@@ -753,7 +781,21 @@ class Builder:
                     algo=algo, group=item, heading=f"{name}　問題{entry['number']}", number=entry["number"],
                     prev_path=everything[position - 1]["path"] if position else None,
                     next_path=everything[position + 1]["path"] if position + 1 < len(everything) else None,
+                    end_path=end_path, end_label=end_label,
                     **view)
+
+    def after_set(self, algo: dict, item: dict) -> tuple[str, str]:
+        """セットの最後の問題を解き終えた人の行き先（アドレスと、ボタンの文字）。
+
+        標準 → 同じ題材のじっくり → 学習順の次の題材（learning_order）。最後の題材だけは一覧へ戻る。
+        """
+        later = [other for other in algo["sets"][algo["sets"].index(item) + 1:] if other["problems"]]
+        if later:
+            return later[0]["problems"][0]["path"], f"同じ題材の{later[0]['pace_name']}の問題へ →"
+        following = algo["following"]
+        if following and following["sets"][0]["problems"]:
+            return following["sets"][0]["problems"][0]["path"], f"次の題材「{following['title']}」へ →"
+        return "/#algorithms", "ほかのアルゴリズムへ"
 
     def build_guides(self, image: str) -> list:
         home = {"name": "トップ", "path": "/"}
