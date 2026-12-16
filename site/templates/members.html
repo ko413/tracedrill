@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {# 会員ページには顔文字を出さない #}
 {% block kaomoji %}{% endblock %}
-{% block content %}
-<article class="members" id="members-app" data-members-base="{{ url('/members/') }}" data-step-base="{{ url('/members/') }}" data-note-url="{{ site.members.note_url }}"{% if member_api %} data-member-api="{{ member_api }}" data-price="{{ site.members.price }}"{% endif %}>
+{% block content %}{% set price = site.members.billing_price if member_api else site.members.price %}
+<article class="members" id="members-app" data-members-base="{{ url('/members/') }}" data-step-base="{{ url('/members/') }}" data-note-url="{{ site.members.note_url }}"{% if member_api %} data-member-api="{{ member_api }}" data-price="{{ price }}" data-legal-url="{{ url('/tokushoho/') }}" data-privacy-url="{{ url('/privacy/') }}"{% endif %}>
 <h1>会員ページ</h1>
 <div id="member-intro" class="prose">
-  <p class="lead">毎月の模試と、新しいアルゴリズムの先行公開ドリルを解けます。月額{{ site.members.price }}円（税込）。</p>
+  <p class="lead">毎月の模試と、新しいアルゴリズムの先行公開ドリルを解けます。月額{{ price }}円（税込）。</p>
   {% if member_api %}<p class="page-cta"><a class="button" href="#member-status" data-join>入会する</a> <a class="chip" href="{{ url('/mock/sample/') }}">先に無料の模試を試す</a> <a class="chip" href="#member-status">会員の方：ログイン</a></p>
   {% else %}<p class="page-cta">{% if site.members.note_url %}<a class="button" href="{{ site.members.note_url }}" target="_blank" rel="noopener" data-join>note で会員になる</a> {% endif %}<a class="chip" href="{{ url('/mock/sample/') }}">先に無料の模試を試す</a> <a class="chip" href="#member-status">会員の方：合言葉を入力</a></p>{% endif %}
   <ul>
@@ -19,7 +19,7 @@
   <h2>無料と会員の違い</h2>
   <div class="scroll-x">
   <table class="compare">
-    <thead><tr><th></th><th>無料</th><th>会員（月額{{ site.members.price }}円）</th></tr></thead>
+    <thead><tr><th></th><th>無料</th><th>会員（月額{{ price }}円）</th></tr></thead>
     <tbody>
       <tr><th>練習問題（{{ algo_count }}題材・{{ free_count }}問）</th><td>すべて</td><td>すべて</td></tr>
       <tr><th>全ステップのトレース表と解説</th><td>あり</td><td>あり</td></tr>
@@ -33,7 +33,7 @@
   <p>まずは無料の<a href="{{ url('/mock/sample/') }}">サンプル模試</a>をお試しください。無料の練習問題は、これまでどおりすべて無料で使えます。</p>
   <h2>使い方</h2>
   {% if member_api %}<ol>
-    <li>下の「サイトで入会する」を押し、Stripe の決済ページでクレジットカードを登録します（月額{{ site.members.price }}円・税込。解約するまで毎月自動で更新されます）。</li>
+    <li>下の「サイトで入会する」を押し、Stripe の決済ページでクレジットカードを登録します（月額{{ price }}円・税込。解約するまで毎月自動で更新されます）。</li>
     <li>支払いが終わると、このページに戻って、すぐに模試を解けます。</li>
     <li>別の端末で使うときや、ログインが切れたときは、入会したときのメールアドレスを入力します。届いたメールのリンクを開くとログインできます（パスワードはありません）。</li>
     <li>解約は、ログイン後の「支払い・解約」からいつでもできます。解約しても、支払い済みの期間の終わりまでは解けます。</li>

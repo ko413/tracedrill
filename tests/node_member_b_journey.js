@@ -1,0 +1,164 @@
+// test_sandbox.py から呼ぶ。引数: ビルドしたサイト（書き換えてよい写し）、Chrome の場所。
+// Workers の本物のコードを手元で動かし、会員ページを画面なしの Chrome で操作する。Stripe とメールは偽物で、外へは何も送らない。
+'use strict';
+const fs = require('fs');
+const http = require('http');
+const path = require('path');
+const { launch, sleep } = require('./cdp.js');
+const [dist, chrome] = process.argv.slice(2);
+
+const listen = (handler, port) => new Promise((resolve) => {
+  const server = http.createServer(handler);
+  server.listen(port, 'localhost', () => resolve(server));
+});
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+
+function serveFile(request, response) {
+  let file = path.join(dist, decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (!fs.existsSync(file)) { response.writeHead(404); response.end(); return; }
+  response.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+  response.end(fs.readFileSync(file));
+}
+
+// 模試のファイルを、このテストの鍵で暗号化したものに置き換える（tools/members.py と同じ AES-256-GCM）
+async function encryptBundles() {
+  const index = JSON.parse(fs.readFileSync(path.join(dist, 'members', 'index.json'), 'utf8'));
+  const table = {};
+  for (const bundle of index.bundles) {
+    const raw = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt']);
+    const plain = { id: bundle.id, title: bundle.title, kind: bundle.kind, minutes: bundle.minutes, questions: [] };
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(plain)));
+    const b64 = (data) => Buffer.from(data).toString('base64');
+    fs.writeFileSync(path.join(dist, 'members', 'data', bundle.id + '.json'), JSON.stringify({ iv: b64(iv), ct: b64(ct) }));
+    table[bundle.id] = b64(raw);
+  }
+  return { index, table };
+}
+
+(async () => {
+  const { index, table } = await encryptBundles();
+  const worker = (await import('../worker/src/index.js')).default;
+  const store = new Map();
+  const env = {
+    MEMBERS: { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, String(v)); }, delete: async (k) => { store.delete(k); } },
+    KEY_TABLE: JSON.stringify(table), STRIPE_SECRET_KEY: 'fake', STRIPE_WEBHOOK_SECRET: 'fake', MAIL_API_KEY: 'fake', MAIL_FROM: 'x@example.test',
+    PLANS: JSON.stringify({ member: { price: 'price_fake', mode: 'subscription' } }),
+  };
+
+  const site = await listen(serveFile, 0);
+  env.SITE_URL = `http://localhost:${site.address().port}`;
+
+  // ビルドした会員ページは http://localhost:8787 を呼ぶ。テストでは空いている番号を使うので、書き換える
+  const mails = [];
+  let subscription = null;
+  const realFetch = globalThis.fetch;
+  const reply = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.host === 'api.resend.com') { mails.push(JSON.parse(init.body)); return reply({ id: 'm' }); }
+    if (url.host !== 'api.stripe.com') return realFetch(input, init);
+    const now = Math.floor(Date.now() / 1000);
+    if (url.pathname === '/v1/checkout/sessions' && init.method === 'POST') {
+      // 決済ページの代わり：支払いが済んだことにして、すぐ戻り先へ送る
+      subscription = { id: 'sub_1', customer: 'cus_1', status: 'active', created: now, current_period_end: now + 30 * 86400,
+        cancel_at_period_end: false, items: { data: [{ price: { id: 'price_fake' } }] } };
+      return reply({ url: new URLSearchParams(init.body).get('success_url').replace('{CHECKOUT_SESSION_ID}', 'cs_test_1') });
+    }
+    if (url.pathname === '/v1/checkout/sessions/cs_test_1') {
+      return reply({ id: 'cs_test_1', mode: 'subscription', status: 'complete', payment_status: 'paid', customer: 'cus_1',
+        created: now, customer_details: { email: 'taro@example.com' }, metadata: { plan: 'member' } });
+    }
+    if (url.pathname === '/v1/subscriptions') return reply({ data: subscription ? [subscription] : [] });
+    throw new Error('想定していない Stripe の呼び出し ' + url.pathname);
+  };
+
+  const api = await listen(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const answer = await worker.fetch(new Request(`http://localhost${request.url}`, {
+      method: request.method, headers: request.headers, body: chunks.length ? Buffer.concat(chunks) : undefined }), env);
+    response.writeHead(answer.status, Object.fromEntries(answer.headers));
+    response.end(Buffer.from(await answer.arrayBuffer()));
+  }, 0);
+  const membersFile = path.join(dist, 'members', 'index.html');
+  fs.writeFileSync(membersFile, fs.readFileSync(membersFile, 'utf8').replace('http://localhost:8787', `http://localhost:${api.address().port}`));
+
+  const page = await launch(chrome);
+  const base = env.SITE_URL;
+  const until = async (expression) => {
+    for (let i = 0; i < 80; i++) {
+      try { if (await page.eval(expression)) return true; } catch (e) { /* ページの移動中 */ }
+      await sleep(100);
+    }
+    return false;
+  };
+  const links = `document.querySelectorAll('.mock-list a[href*="?id="]').length`;
+  const text = `document.getElementById('members-app').innerText`;
+  const open = async (url) => { await page.goto('about:blank'); await page.goto(base + url); };
+  const out = { before: {}, joined: {}, otherDevice: {}, cancelled: {} };
+
+  await page.viewport(360, 740);
+  await open('/members/');
+  await until(`!!document.querySelector('.member-join .button')`);
+  Object.assign(out.before, await page.eval(`(() => {
+    const join = document.querySelector('.member-join');
+    const terms = join.querySelector('.member-terms'), button = join.querySelector('.button');
+    const words = terms.innerText;
+    return {
+      allItems: ['価格', '支払時期', '提供時期', '自動更新', '解約', '返金'].every((w) => words.includes(w)),
+      price: words.includes('月額200円') && button.textContent.includes('200円'),
+      refund: words.includes('最初の1か月分') && words.includes('2か月目以降は返金しません')
+        && words.includes('サイトの不具合') && words.includes('月にかかわらず') && words.includes('個別に対応'),
+      termsComeFirst: !!(terms.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING),
+      termsVisible: terms.getClientRects().length > 0,
+      legalLink: !!join.querySelector('a[href="/tokushoho/"]') && !!join.querySelector('a[href="/privacy/"]'),
+      noSideScroll: document.documentElement.scrollWidth <= innerWidth,
+      noPassphrase: !document.getElementById('member-pass') && !document.body.innerText.includes('合言葉'),
+      noKaomoji: !document.querySelector('script[src*="kaomoji"]')
+    };
+  })()`));
+
+  await page.eval(`document.querySelector('.member-join .button').click()`);
+  out.joined.listOpens = await until(`${links} === ${index.bundles.length}`);
+  out.joined.thanks = await page.eval(`${text}.includes('ご入会ありがとうございます')`);
+  out.joined.noTokenInAddress = await page.eval(`!location.search.includes('joined')`);
+  out.joined.noPassphraseInput = await page.eval(`!document.getElementById('member-pass')`);
+  out.joined.keysNotStored = await page.eval(`(() => {
+    const all = JSON.stringify(localStorage) + JSON.stringify(sessionStorage);
+    return ${JSON.stringify(Object.values(table))}.every((k) => !all.includes(k));
+  })()`);
+  await open('/members/?id=' + index.bundles[0].id);
+  out.joined.bundleDecrypts = await until(`${text}.includes('一覧') && ${text}.includes(${JSON.stringify(index.bundles[0].title)})`);
+
+  await page.send('Network.clearBrowserCookies');               // 別の端末＝ログインの記録がない
+  await open('/members/');
+  out.otherDevice.lockedFirst = await until(`!!document.getElementById('member-email')`) && (await page.eval(links)) === 0;
+  await page.eval(`(() => { document.getElementById('member-email').value = 'taro@example.com';
+    document.getElementById('member-email').form.requestSubmit(); })()`);
+  for (let i = 0; i < 50 && !mails.length; i++) await sleep(100);
+  out.otherDevice.mailSent = mails.length === 1 && mails[0].to[0] === 'taro@example.com';
+  await open('/members/' + mails[0].text.match(/\?login=[0-9a-f]{64}/)[0]);
+  out.otherDevice.opensByLink = await until(`${links} === ${index.bundles.length}`);
+
+  Object.assign(subscription, { cancel_at_period_end: true });
+  store.set([...store.keys()].find((k) => k.startsWith('member:')),
+    JSON.stringify({ ...JSON.parse(store.get([...store.keys()].find((k) => k.startsWith('member:')))), checked: 0 }));
+  await open('/members/');
+  out.cancelled.stillOpenUntilPeriodEnd = await until(`${text}.includes('解約の手続き済みです') && ${links} === ${index.bundles.length}`);
+  subscription.status = 'canceled';                             // 期間が終わった
+  const memberKey = [...store.keys()].find((k) => k.startsWith('member:'));
+  store.set(memberKey, JSON.stringify({ ...JSON.parse(store.get(memberKey)), checked: 0 }));
+  await open('/members/');
+  out.cancelled.lockedAtNextCheck = await until(`${text}.includes('会員の期間が終わっています')`) && (await page.eval(links)) === 0;
+  await open('/members/?id=' + index.bundles[0].id);
+  out.cancelled.directAddressDoesNotOpen = await until(`${text}.includes('会員の期間が終わっています')`)
+    && await page.eval(`document.getElementById('mock-app').hidden`);
+
+  await page.close();
+  site.closeAllConnections(); site.close(); api.closeAllConnections(); api.close();
+  console.log(JSON.stringify(out));
+  process.exit(0);
+})().catch((error) => { console.error('FAIL', error); process.exit(1); });

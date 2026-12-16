@@ -12,6 +12,7 @@
      SITE_URL              サイトの URL（例 https://tracedrill.com）。CORS と戻り先に使う
      PLANS                 JSON。{"member": {"price": "price_…", "mode": "subscription"}}
                            単品は {"single": {"price": "price_…", "mode": "payment", "bundles": ["mock-001"]}}
+                           （使わない。2026-12-16 に単品販売をやめた。仕組みだけ残してある）。PLANS には書かない
      TERMS_URL             （任意）利用規約の URL。あれば Checkout で同意のチェックを必須にする
      KEY_TABLE             （任意）鍵の表の JSON。なければ KV の "keytable" を使う
 
@@ -144,8 +145,15 @@ export async function verifyStripeSignature(payload, header, secret, at = now())
   return parts.v1.some((candidate) => sameText(candidate, expected));
 }
 
-// 契約の期間の終わり。API の版によって、契約の直下か、明細（items）の中にある
+// 解約の予約があるか。請求の方式（billing mode）によって、cancel_at_period_end か cancel_at のどちらかに入る
+function willCancel(subscription) {
+  return !!(subscription.cancel_at_period_end || subscription.cancel_at);
+}
+
+// 開ける期間の終わり。解約の日時が決まっていれば、それを使う。
+// 期間の終わりは、API の版によって、契約の直下か、明細（items）の中にある
 function periodEnd(subscription) {
+  if (subscription.cancel_at) return subscription.cancel_at;
   if (subscription.current_period_end) return subscription.current_period_end;
   const items = (subscription.items && subscription.items.data) || [];
   return items.reduce((latest, item) => Math.max(latest, item.current_period_end || 0), 0) || null;
@@ -181,7 +189,7 @@ async function syncCustomer(env, customerId, knownHash) {
   const member = await readMember(env, hash);
   member.customers[customerId] = best
     ? { status: best.status, period_end: periodEnd(best), plan: planOf(env, best), sub: best.id,
-        cancel_at_period_end: !!best.cancel_at_period_end }
+        cancel_at_period_end: willCancel(best) }
     : { status: 'none', period_end: null, plan: null, sub: null, cancel_at_period_end: false };
   member.checked = now();
   await kvPut(env, `member:${hash}`, member);
@@ -258,6 +266,7 @@ async function checkout(env, request) {
   const site = env.SITE_URL.replace(/\/$/, '');
   const params = {
     mode: plan.mode || 'subscription',
+    payment_method_types: { 0: 'card' },                  // カード決済のみ（Stripe の画面の設定に左右されないように）
     line_items: { 0: { price: plan.price, quantity: 1 } },
     success_url: `${site}/members/?joined={CHECKOUT_SESSION_ID}`,
     cancel_url: `${site}/members/`,
@@ -271,7 +280,7 @@ async function checkout(env, request) {
   } else {
     // 申込みの最終確認の画面に、毎月の自動更新と解約の方法を出す（特定商取引法 第12条の6）
     params.custom_text = { submit: { message:
-      `月額制です。解約するまで毎月自動で更新され、同じ金額が請求されます。解約は会員ページの「支払い・解約」からいつでもでき、次の更新日以降は請求されません。詳しくは[特定商取引法に基づく表記](${site}/tokushoho/)をご覧ください。` } };
+      `月額制です。お支払いの完了後すぐにご利用いただけます。解約するまで毎月自動で更新され、同じ金額が請求されます。解約は会員ページの「支払い・解約」からいつでもでき、次の更新日以降は請求されません。返金：ご自身の都合で解約する場合は、初めてのご入会の最初の1か月分だけ返金します（次の更新日の前日までにご連絡ください）。2か月目以降は返金しません（解約すると、次の更新から請求されません）。当サイトの不具合でご利用いただけなかった場合は、月にかかわらず、ご連絡いただければ個別に対応します（返金を含みます）。詳しくは[特定商取引法に基づく表記](${site}/tokushoho/)をご覧ください。` } };
   }
   if (env.TERMS_URL) {
     params.consent_collection = { terms_of_service: 'required' };

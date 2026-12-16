@@ -107,3 +107,38 @@ def test_unfilled_legal_drafts_are_caught_only_when_published(repo):
     assert len(preflight.check_drafts()) == 2
     (repo / "content" / "tokushoho.md").write_text("| メール | info@example.com |\n", encoding="utf-8")
     assert preflight.check_drafts() == []
+
+
+def test_operator_name_placeholder_blocks_publishing(repo):
+    (repo / "content").mkdir(exist_ok=True)
+    (repo / "content" / "tokushoho.md").write_text("制定日：（公開前に記入）\n", encoding="utf-8")
+    assert any("公開前に記入" in problem for problem in preflight.check_drafts())
+
+
+def test_published_legal_pages_of_this_repository_have_no_draft_marks():
+    """GitHub Actions でも pytest は走るので、埋め忘れたまま push しても公開されない。"""
+    assert preflight.check_drafts() == []
+
+
+def test_real_name_or_email_in_the_legal_pages_is_caught(repo):
+    (repo / "content").mkdir(exist_ok=True)
+    page = repo / "content" / "tokushoho.md"
+    page.write_text("| 運営統括責任者 | %%OPERATOR_NAME%% |\n| メールアドレス | %%CONTACT_EMAIL%% |\n", encoding="utf-8")
+    assert preflight.check_legal_secrets() == []                       # 印のままなら OK（公開のビルドで差し込まれる）
+    page.write_text("| 運営統括責任者 | 山田 太郎 |\n| メールアドレス | %%CONTACT_EMAIL%% |\n", encoding="utf-8")
+    assert any("運営統括責任者" in problem for problem in preflight.check_legal_secrets())
+    page.write_text("| 運営統括責任者 | %%OPERATOR_NAME%% |\n| メールアドレス | %%CONTACT_EMAIL%% |\n問合せは a@example.com へ\n", encoding="utf-8")
+    assert any("メールアドレスらしい" in problem for problem in preflight.check_legal_secrets())
+    (repo / "content" / "privacy.md").write_text("連絡先：山田 太郎\n", encoding="utf-8")
+    assert any("privacy.md" in problem for problem in preflight.check_legal_secrets())
+
+
+def test_a_table_row_about_email_in_the_privacy_policy_is_not_mistaken_for_the_contact_field(repo):
+    (repo / "content").mkdir(exist_ok=True)
+    (repo / "content" / "privacy.md").write_text(
+        "連絡先：%%CONTACT_EMAIL%%\n| メールアドレス | Stripe に保存します | ログインに使います |\n", encoding="utf-8")
+    assert preflight.check_legal_secrets() == []
+
+
+def test_legal_pages_of_this_repository_hold_no_name_or_email():
+    assert preflight.check_legal_secrets() == []

@@ -6,7 +6,7 @@
     python tools/members.py early queue-ring-001    # 先行公開テンプレートのドリルを作る
     python tools/members.py publish --month 2026-12 # 暗号化して site/members/ に置く。月が変われば合言葉も変える
     python tools/members.py release queue-ring-001  # 先行公開を終えて、無料の問題として公開する準備をする
-    python tools/members.py single mock-001 --url https://…   # 模試1回分だけを開ける単品用の合言葉を作る
+    python tools/members.py single mock-001 --url https://…   # 模試1回分だけを開ける単品用の合言葉を作る （使わない。2026-12-16 に単品販売をやめた。仕組みだけ残してある）
     python tools/members.py check                   # 公開前の確認（会員と同じ手順で全部開いてみる。書き換えない）
     python tools/members.py status                  # 今の状態を一覧する
     python tools/members.py recover 合言葉          # private/ をなくしたときの復旧
@@ -350,6 +350,9 @@ def write_index(paths: Paths, bundles: list, month: str) -> None:
 def cmd_single(paths: Paths, bundle_id: str, url: str | None = None, new_passphrase: bool = False) -> dict:
     """模試1回分だけを開ける「単品用の合言葉」を作る（note の有料記事などで1回ずつ売るため）。
 
+    （使わない。2026-12-16 に単品販売をやめた。仕組みだけ残してある）
+    売り方は月額（カード）と PayPay の1か月パスの2つ（BACKLOG.md）。消さずに残してあるだけで、実行しない。
+
     その模試の鍵だけを入れた小さな鍵束 site/members/single/<id>.json を足す。
     暗号化済みの模試（site/members/data/）にも、会員用の鍵束にも触らない。
     単品用の合言葉は月が替わっても変わらない（--new-passphrase で作り直したときだけ変わる）。
@@ -539,7 +542,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--new-passphrase", action="store_true", help="月の途中でも合言葉を変える（漏れたとき用）")
     p = sub.add_parser("release", help="先行公開を終えて templates/basic/ に移す")
     p.add_argument("template_id")
-    p = sub.add_parser("single", help="模試1回分だけを開ける単品用の合言葉を作る")
+    p = sub.add_parser("single", help="模試1回分だけを開ける単品用の合言葉を作る （使わない。2026-12-16 に単品販売をやめた。仕組みだけ残してある）")
     p.add_argument("bundle_id", help="例 mock-001")
     p.add_argument("--url", help="販売ページ（note の有料記事など）の URL。会員ページの一覧に出る")
     p.add_argument("--new-passphrase", action="store_true", help="単品用の合言葉を作り直す（漏れたとき用）")

@@ -15,9 +15,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
+from html import escape as html_escape
 from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
@@ -55,11 +57,16 @@ DEFAULTS = {
     "search_console": {"google_verification": ""},
     "ogp": {"font": "site/fonts/NotoSansJP-Bold.otf"},
     # method: 会員の確認方法。passphrase＝note＋合言葉（今の方式）、both＝合言葉とサイトでの入会の両方、stripe＝サイトでの入会だけ
+    # price は note の価格（合言葉の方式）、billing_price はサイトで入会するとき（both・stripe）の価格。Stripe の価格と合わせる
     # api_url: both・stripe のときに使う Workers の URL（例 https://api.tracedrill.com）。MIGRATION_B.md を参照
-    "members": {"note_url": "", "price": 980, "method": "passphrase", "api_url": ""},
+    "members": {"note_url": "", "price": 980, "billing_price": 200, "method": "passphrase", "api_url": ""},
 }
 SIMPLE_DIR = ROOT / "content"                 # about.md など、1枚もののページの置き場（テストで差し替える）
 LEGAL_PAGES = ("tokushoho", "privacy")        # 特定商取引法に基づく表記、プライバシーポリシー（content/ にあるときだけ出す）
+#: 表記のページの印 → 環境変数。本名とメールアドレスはリポジトリに書かず、公開のビルド（GitHub Actions）のときに
+#: GitHub の秘密の値（secrets）から差し込む。MIGRATION_B.md の E-3
+LEGAL_SECRETS = {"%%OPERATOR_NAME%%": "LEGAL_OPERATOR_NAME", "%%CONTACT_EMAIL%%": "LEGAL_CONTACT_EMAIL"}
+LEGAL_UNFILLED = "（公開時に GitHub の秘密の値から入ります）"
 MEMBERS_DIR = ROOT / "site" / "members"      # 暗号化済みの会員向けファイル（tools/members.py が作る）
 MOCK_NAME = "アルゴリズム16問模試（トレース中心）"
 
@@ -79,9 +86,11 @@ def load_config(path: Path) -> dict:
     return site
 
 
-def read_content(path: Path) -> tuple[dict, str]:
-    """先頭の --- で囲んだ設定と、Markdown 本文（HTML に変換済み）を返す。"""
+def read_content(path: Path, fill: dict | None = None) -> tuple[dict, str]:
+    """先頭の --- で囲んだ設定と、Markdown 本文（HTML に変換済み）を返す。fill は、本文の印を置き換える文字列。"""
     text = path.read_text(encoding="utf-8")
+    for mark, value in (fill or {}).items():
+        text = text.replace(mark, value)
     meta: dict = {}
     if text.startswith("---"):
         _, front, text = text.split("---", 2)
@@ -493,12 +502,13 @@ def draw_card(path: Path, font_path: Path, site_name: str, eyebrow: str, title: 
 # ---- ビルド本体 ----
 
 class Builder:
-    def __init__(self, site: dict, out: Path, store: Path, make_ogp: bool, frozen: bool = False):
+    def __init__(self, site: dict, out: Path, store: Path, make_ogp: bool, frozen: bool = False, require_legal: bool = False):
         self.site = site
         self.out = out
         self.store = store                 # 生成した問題を保存しておくフォルダ（problems/）
         self.created = 0                   # 今回のビルドで新しく作った問題の数
         self.frozen = frozen               # 真なら新しい問題を作らない（CI 用）
+        self.require_legal = require_legal # 真なら、表記のページに差し込む秘密の値がないとき止まる（公開のビルド用）
         self.unsaved: list[str] = []       # frozen のときに、保存されていなかった問題
         self.make_ogp = make_ogp
         self.pages: list[dict] = []        # 出力したページ（sitemap とリンク検査に使う）
@@ -609,7 +619,8 @@ class Builder:
         self.build_simple("about", "/about/", default_image, show_contact=True)
         self.build_simple("for-teams", "/for-teams/", default_image, show_contact=True)
         for name in self.legal_pages:
-            self.build_simple(name, f"/{name}/", default_image, show_contact=False)
+            # 特定商取引法に基づく表記は、検索に載せない（フッターと入会ボタンの近くから行く）
+            self.build_simple(name, f"/{name}/", default_image, show_contact=False, noindex=name == "tokushoho")
         has_mock = self.build_members(default_image, len(algos), sum(algo["count"] for algo in algos))
 
         # トップ：レベルごとに問題セットを並べる（標準を先に）。同じアルゴリズムが2つのレベルに出ることがある。
@@ -876,12 +887,32 @@ class Builder:
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "index.html").write_text(html, encoding="utf-8")
 
-    def build_simple(self, name: str, path: str, image: str, show_contact: bool) -> None:
-        meta, body = read_content(SIMPLE_DIR / f"{name}.md")
+    def legal_fill(self, name: str) -> dict:
+        """表記のページの印（本名・メールアドレス）を、環境変数の値に置き換えるための対応表。"""
+        source = (SIMPLE_DIR / f"{name}.md").read_text(encoding="utf-8")
+        fill, missing = {}, []
+        for mark, variable in LEGAL_SECRETS.items():
+            if mark not in source:
+                continue
+            value = " ".join(os.environ.get(variable, "").split())
+            if value:
+                # 表の行や HTML を壊さない形にして差し込む（| と < > & を無効にする）
+                fill[mark] = html_escape(value).replace("|", "&#124;")
+            elif self.require_legal:
+                missing.append(variable)
+            else:
+                fill[mark] = LEGAL_UNFILLED
+        if missing:
+            raise SystemExit("公開のビルドには、GitHub の秘密の値 " + "・".join(missing)
+                             + " が必要です（リポジトリの Settings → Secrets and variables → Actions。MIGRATION_B.md の E-3）")
+        return fill
+
+    def build_simple(self, name: str, path: str, image: str, show_contact: bool, noindex: bool = False) -> None:
+        meta, body = read_content(SIMPLE_DIR / f"{name}.md", self.legal_fill(name) if name in LEGAL_PAGES else None)
         title = meta.get("title", name)
         self.render("page.html", path, title=title, description=meta.get("description", ""),
                     og_image=image, breadcrumbs=[{"name": "トップ", "path": "/"}, {"name": title, "path": path}],
-                    body=body, children=[], show_contact=show_contact)
+                    body=body, children=[], show_contact=show_contact, noindex=noindex)
 
     def write_extras(self) -> None:
         site = self.site
@@ -933,6 +964,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="保存されていない問題があればエラーで止める（GitHub Actions 用）")
     parser.add_argument("--no-validate", action="store_true", help="テンプレートの検査を省く")
     parser.add_argument("--no-ogp", action="store_true", help="共有用の画像を作らない")
+    parser.add_argument("--require-legal", action="store_true",
+                        help="表記のページに差し込む本名・メールアドレス（環境変数 LEGAL_OPERATOR_NAME・LEGAL_CONTACT_EMAIL）がなければ止める（公開のビルド用）")
     args = parser.parse_args(argv)
 
     site = load_config(Path(args.config))
@@ -953,7 +986,7 @@ def main(argv: list[str] | None = None) -> int:
 
     templates = load_templates(template_dir)
     builder = Builder(site, Path(args.out), Path(args.problems), make_ogp=not args.no_ogp,
-                      frozen=args.frozen)
+                      frozen=args.frozen, require_legal=args.require_legal)
     builder.build(templates)
 
     if builder.unsaved:

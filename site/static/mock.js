@@ -361,7 +361,7 @@
         ? el('a', { href: base + '?id=' + encodeURIComponent(b.id), text: b.title })
         : el('span', { text: b.title });
       var extra = b.public_path ? el('span', { 'class': 'note', text: '（無料公開済み）' }) : null;
-      // 単品で買える回：まだ開けていない人にだけ、販売ページへのリンクを出す
+      // 単品で買える回：まだ開けていない人にだけ、販売ページへのリンクを出す （使わない。2026-12-16 に単品販売をやめた。仕組みだけ残してある）。目次に単品の印がなければ出ない
       var single = !open && b.single && b.single_url
         ? el('a', { 'class': 'mock-single', href: b.single_url, rel: 'noopener', text: 'この回だけ購入する（note）' })
         : null;
@@ -397,9 +397,30 @@
 
   // ---- B案（サイトで入会・メールでログイン）。member-b.js が読み込まれているときだけ使う ----
 
+  // 申込みの前に読めるようにする内容（特定商取引法 12条の6 の最終確認の画面に準じる）。変えたら特商法の表記も直す
+  function billingTerms(price) {
+    var rows = [
+      ['内容', '毎月の模試・これまでの模試・先行公開ドリル（1か月ごとの利用）'],
+      ['価格', '月額' + price + '円（税込）'],
+      ['支払方法', 'クレジットカード（決済は Stripe のページ）'],
+      ['支払時期', 'お申込み時に最初の1か月分。以後、毎月の更新日に自動で請求'],
+      ['提供時期', 'お支払いの完了後すぐ'],
+      ['自動更新', '解約するまで、1か月ごとに自動で更新します'],
+      ['解約', '会員ページの「支払い・解約」からいつでも。次の更新日の前日までに解約すると、次の請求はありません。支払い済みの期間の終わりまで使えます'],
+      ['返金', 'ご自身の都合で解約する場合は、初めてのご入会の最初の1か月分だけ返金します（次の更新日の前日までにご連絡ください）。2か月目以降は返金しません（解約すると、次の更新から請求されません）。サイトの不具合で使えなかった場合は、月にかかわらず、ご連絡いただければ個別に対応します（返金を含みます）']
+    ];
+    return el('dl', { 'class': 'member-terms' }, rows.reduce(function (nodes, row) {
+      return nodes.concat([el('dt', { text: row[0] }), el('dd', { text: row[1] })]);
+    }, []));
+  }
+
   function billingJoinNode(price) {
     var button = el('button', { type: 'button', 'class': 'button', text: 'サイトで入会する（月額' + price + '円）' });
-    var note = el('p', { 'class': 'note', 'aria-live': 'polite', text: 'クレジットカードで支払います。決済は Stripe のページで行います。解約はいつでもできます。' });
+    var note = el('p', { 'class': 'note', 'aria-live': 'polite', text: 'ボタンを押すと、Stripe の決済ページに移ります。内容を確かめてから支払います。' });
+    var links = el('p', { 'class': 'note' }, [
+      el('a', { href: root.getAttribute('data-legal-url') || '', text: '特定商取引法に基づく表記' }),
+      document.createTextNode('　'),
+      el('a', { href: root.getAttribute('data-privacy-url') || '', text: 'プライバシーポリシー' })]);
     button.addEventListener('click', function () {
       button.disabled = true;
       countStep('join');
@@ -408,7 +429,7 @@
         note.textContent = '決済ページを開けませんでした。少し待って、もう一度お試しください。';
       });
     });
-    return el('div', { 'class': 'member-join' }, [button, note]);
+    return el('div', { 'class': 'member-join' }, [billingTerms(price), links, button, note]);
   }
 
   function emailLoginNode() {
@@ -417,7 +438,7 @@
     var button = el('button', { type: 'submit', 'class': 'button', text: 'ログイン用のリンクを送る' });
     var note = el('p', { 'class': 'note', id: 'member-email-note', 'aria-live': 'polite', text: '' });
     var form = el('form', { 'class': 'member-login' }, [
-      el('label', { 'for': 'member-email', text: 'サイトで入会した方：メールアドレス' }), input, button, note]);
+      el('label', { 'for': 'member-email', text: (window.MemberAuth.method === 'email' ? '会員の方' : 'サイトで入会した方') + '：メールアドレス' }), input, button, note]);
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       button.disabled = true;

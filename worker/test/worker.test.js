@@ -165,6 +165,13 @@ test('入会ボタン：Stripe の決済ページの URL を返し、月額・�
   assert.match(sent['custom_text[submit][message]'], /毎月自動で更新/);
   assert.match(sent['custom_text[submit][message]'], /解約/);
   assert.match(sent['custom_text[submit][message]'], /tokushoho/);
+  assert.match(sent['custom_text[submit][message]'], /お支払いの完了後すぐ/);              // 提供時期
+  assert.match(sent['custom_text[submit][message]'], /最初の1か月分だけ返金/);             // 返金の条件
+  assert.match(sent['custom_text[submit][message]'], /2か月目以降は返金しません/);
+  assert.match(sent['custom_text[submit][message]'], /サイトの不具合.*月にかかわらず.*個別に対応します（返金を含みます）/);
+  assert.ok(sent['custom_text[submit][message]'].length < 1200);                          // Stripe の文字数の上限
+  assert.equal(sent['payment_method_types[0]'], 'card');                                  // カード決済のみ
+  assert.equal(sent['payment_method_types[1]'], undefined);
   assert.equal(sent['consent_collection[terms_of_service]'], undefined);       // 利用規約の URL がなければ、同意欄は出さない
 });
 
@@ -526,4 +533,18 @@ test('契約の期間の終わりが明細の中にある版の API でも読め
   await sendEvent('customer.subscription.created', sub);
   const { cookie } = await signIn();
   assert.equal((await getKeys(cookie)).body.status.period_end, clock + 7 * 86400);
+});
+
+// ---- 新しい請求方式（flexible）の解約予約 ----
+
+test('解約の予約が cancel_at で届いても、「○月○日まで」と分かる', async () => {
+  await join();
+  const { cookie } = await signIn();
+  const until = clock + 10 * 86400;
+  setStatus('cus_1', 'active', { cancel_at_period_end: false, cancel_at: until });
+  await sendEvent('customer.subscription.updated', { customer: 'cus_1' });
+  const { status, body } = await getKeys(cookie);
+  assert.equal(status, 200);                                   // 支払い済みの期間は開ける
+  assert.equal(body.status.cancels, true);
+  assert.equal(body.status.period_end, until);
 });

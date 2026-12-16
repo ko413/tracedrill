@@ -13,7 +13,8 @@
   6. 会員向けのファイルが、今の合言葉で全部開く（tools/members.py check）
   7. python -m pytest -q と python build.py --frozen が通る
   8. Stripe などの秘密の値（sk_live_… whsec_… など）や .dev.vars が、コミットの対象に入っていない
-  9. 公開するページ（content/）に、下書きの【　】や「公開しない」の印が残っていない
+  9. 公開するページ（content/）に、下書きの【　】や（公開前に記入）、「公開しない」の印が残っていない
+ 10. 表記のページ（content/）に本名・メールアドレスを書いていない（公開のビルドで GitHub の秘密の値から差し込む）
 
 1つでも NG があれば、終了コード 1 で終わる。NG のままコミット・push しない。
 何も書き換えない（ビルドの出力先 dist/ を除く）。
@@ -35,7 +36,8 @@ FORBIDDEN_NOTATION = "未定義でない"
 SECRET_PATTERNS = re.compile(r"\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}|\bwhsec_[0-9A-Za-z]{16,}|\bre_[0-9A-Za-z]{8,}_[0-9A-Za-z]{16,}")
 #: 秘密の値を入れるファイル（手元にだけ置く。コミットしない）
 SECRET_FILES = (".dev.vars", ".env")
-DRAFT_MARKS = ("【", "---8<---")
+DRAFT_MARKS = ("【", "（公開前に記入）", "---8<---")
+EMAIL_LIKE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
 def git(*args: str) -> str:
@@ -152,6 +154,27 @@ def check_drafts() -> list[str]:
     return problems
 
 
+def check_legal_secrets() -> list[str]:
+    """表記のページに、本名・メールアドレスを書いていないか。公開のビルドで GitHub の秘密の値から差し込むので、
+    ファイルには印（%%OPERATOR_NAME%% など）だけを置く。"""
+    problems = []
+    marks = {"運営統括責任者": "%%OPERATOR_NAME%%", "メールアドレス": "%%CONTACT_EMAIL%%"}
+    for name in ("tokushoho.md", "privacy.md"):
+        path = ROOT / "content" / name
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
+        if EMAIL_LIKE.search(text):
+            problems.append(f"content/{name} にメールアドレスらしいものがあります（%%CONTACT_EMAIL%% の印にしてください）")
+        for line in text.splitlines():
+            for label, mark in (marks.items() if name == "tokushoho.md" else ()):     # 表の「項目 | 内容」の形は、表記のページだけ
+                if line.startswith(f"| {label} |") and line.strip() != f"| {label} | {mark} |":
+                    problems.append(f"content/{name} の「{label}」は、{mark} の印のままにしてください（本名・メールアドレスは書かない）")
+            if line.startswith("連絡先：") and line.strip() != "連絡先：%%CONTACT_EMAIL%%":
+                problems.append(f"content/{name} の「連絡先」は、%%CONTACT_EMAIL%% の印のままにしてください")
+    return problems
+
+
 def check_notation() -> list[str]:
     problems = []
     for folder in ("templates", "content", "private/templates", "private/drafts"):
@@ -198,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
         ("site.yaml を書き換えていない", [] if args.allow_site_yaml else check_site_yaml(changes)),
         ("外部サービスの秘密の値がコミットの対象に入っていない", check_service_secrets()),
         ("公開するページに下書きの印が残っていない", check_drafts()),
+        ("表記のページに本名・メールアドレスを書いていない", check_legal_secrets()),
     ]
     if (ROOT / "private" / "passphrase.json").exists():
         checks.append(("会員向けのファイルが今の合言葉で全部開く",

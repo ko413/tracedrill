@@ -28,7 +28,12 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
       # --frozen: problems/ にない問題があれば止める（CI で作った問題は保存されず、固定されないため）
-      - run: python build.py --frozen
+      # --require-legal: 特定商取引法に基づく表記のページがあるのに、本名・メールアドレスの秘密の値が未設定なら止める。
+      # 秘密の値は、このビルドの手順にだけ渡す（テストには渡さない）。MIGRATION_B.md の E-3
+      - run: python build.py --frozen --require-legal
+        env:
+          LEGAL_OPERATOR_NAME: ${{ secrets.LEGAL_OPERATOR_NAME }}
+          LEGAL_CONTACT_EMAIL: ${{ secrets.LEGAL_CONTACT_EMAIL }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

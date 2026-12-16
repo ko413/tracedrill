@@ -517,7 +517,7 @@ def test_home_lists_algorithms_in_collapsed_groups_that_keep_their_links(site):
 
 # ---- 会員の確認方法（A案＝合言葉、B案＝サイトで入会）の切り替え ----
 
-def _members_page(tmp_path, monkeypatch, members, legal=True):
+def _members_page(tmp_path, monkeypatch, members, legal=True, extra_args=()):
     if not (ROOT / "site" / "members" / "index.json").exists():
         pytest.skip("site/members/ がまだありません")
     simple = tmp_path / "content"
@@ -528,16 +528,14 @@ def _members_page(tmp_path, monkeypatch, members, legal=True):
         for name in ("tokushoho.md", "privacy.md"):
             (simple / name).write_text((ROOT / "drafts" / "legal" / name).read_text(encoding="utf-8"), encoding="utf-8")
     monkeypatch.setattr(build, "SIMPLE_DIR", simple)
-    code, dist = run_build(tmp_path, members=members)
+    code, dist = run_build(tmp_path, extra_args=extra_args, members=members)
     assert code == 0
     return dist, (dist / "members" / "index.html").read_text(encoding="utf-8")
 
 
-def test_default_member_page_is_the_passphrase_one_and_has_no_trace_of_plan_b(site):
-    page = site / "members" / "index.html"
-    if not page.exists():
-        pytest.skip("site/members/ がまだありません")
-    html = page.read_text(encoding="utf-8")
+def test_default_member_page_is_the_passphrase_one_and_has_no_trace_of_plan_b(tmp_path, monkeypatch):
+    # content/ に表記のページを公開した後でも同じ結果になるように、表記のない原稿でビルドする
+    site, html = _members_page(tmp_path, monkeypatch, {"price": 980}, legal=False)
     assert "/static/member.js" in html and "member-b.js" not in html and "data-member-api" not in html
     assert "合言葉" in html and "Stripe" not in html
     home = (site / "index.html").read_text(encoding="utf-8")
@@ -552,14 +550,23 @@ def test_both_mode_loads_passphrase_and_plan_b_side_by_side(tmp_path, monkeypatc
                                {"note_url": "https://note.com/x/membership", "price": 980, "method": "both",
                                 "api_url": "https://api.drill.example/"})
     assert html.index("/static/member.js") < html.index("/static/member-b.js") < html.index("/static/mock.js")
-    assert 'data-member-api="https://api.drill.example"' in html and 'data-price="980"' in html
+    assert 'data-member-api="https://api.drill.example"' in html and 'data-price="200"' in html
+    assert "月額200円" in html and "980" not in html                              # site.yaml の 980 は note の価格
+    assert 'data-legal-url="/tokushoho/"' in html and 'data-privacy-url="/privacy/"' in html
     assert "サイトで入会する" in html and "今月の合言葉" in html                    # 両方の案内が出る
     assert 'href="/tokushoho/"' in html and 'href="/privacy/"' in html
     assert "kaomoji.js" not in html
     for name, title in (("tokushoho", "特定商取引法に基づく表記"), ("privacy", "プライバシーポリシー")):
         assert f"<h1>{title}</h1>" in (dist / name / "index.html").read_text(encoding="utf-8")
     assert "/tokushoho/" in (dist / "index.html").read_text(encoding="utf-8")       # フッターからも行ける
-    assert "/tokushoho/" in (dist / "sitemap.xml").read_text(encoding="utf-8")
+    tokushoho = (dist / "tokushoho" / "index.html").read_text(encoding="utf-8")
+    assert '<meta name="robots" content="noindex' in tokushoho                     # 表記のページは検索に載せない
+    sitemap = (dist / "sitemap.xml").read_text(encoding="utf-8")
+    assert "/tokushoho/" not in sitemap and "/privacy/" in sitemap
+    for page in dist.rglob("index.html"):                                          # 全ページのフッターから行ける
+        text = page.read_text(encoding="utf-8")
+        if '<footer class="site-footer">' in text:
+            assert 'href="/tokushoho/"' in text, page
 
 
 def test_stripe_mode_drops_the_passphrase_module(tmp_path, monkeypatch):
@@ -886,3 +893,87 @@ def test_404_page_has_its_own_tab_title(site):
     title = lambda name: re.search(r"<title>(.*?)</title>", (site / name).read_text(encoding="utf-8")).group(1)
     assert title("404.html") == "ページが見つかりません｜テストサイト"
     assert title("index.html") == "テストサイト｜説明"
+
+
+# ---- 特定商取引法に基づく表記・プライバシーポリシーの下書き ----
+
+def _published_part(name):
+    return (ROOT / "drafts" / "legal" / name).read_text(encoding="utf-8").split("<!-- ---8<---")[0]
+
+
+def test_tokushoho_draft_states_the_decided_terms_and_leaves_name_and_email_blank():
+    text = _published_part("tokushoho.md")
+    rows = dict(re.findall(r"^\| ([^|]+?) \| (.+?) \|$", text, re.M))
+    for item in ("販売業者", "所在地", "電話番号"):
+        assert rows[item] == "請求があった場合には遅滞なく開示いたします"
+    assert rows["運営統括責任者"] == "%%OPERATOR_NAME%%" and rows["メールアドレス"] == "%%CONTACT_EMAIL%%"   # 本名は書かない
+    assert "200円（税込）" in rows["販売価格"] and "クレジットカード" in rows["支払方法"]
+    for item in ("サイトのURL", "サービスの内容", "商品代金以外に必要な料金", "支払時期", "提供時期",
+                 "契約期間・自動更新", "解約の方法", "返金・キャンセル", "動作環境", "特別な販売条件"):
+        assert rows.get(item), item
+    refund = rows["返金・キャンセル"]
+    assert "初めてご入会" in refund and "最初の1か月分だけ返金" in refund and "次の更新日の前日まで" in refund
+    assert "2か月目以降は返金しません" in refund and "次の更新から請求されません" in refund
+    assert "サイトの不具合" in refund and "月にかかわらず" in refund and "個別に対応" in refund and "返金を含みます" in refund
+    assert "【" not in text
+
+
+def test_privacy_draft_says_what_each_outside_service_receives():
+    text = _published_part("privacy.md")
+    for company in ("Stripe", "Cloudflare", "Resend"):
+        assert re.search(rf"^\| {company}[^|]*\| [^|]+ \| [^|]+ \|$", text, re.M), company
+    assert "note で入会した場合" not in text
+    assert "連絡先：%%CONTACT_EMAIL%%" in text
+
+
+# ---- 本名とメールアドレスは、公開のビルドのときに GitHub の秘密の値から差し込む ----
+
+BOTH = {"price": 980, "method": "both", "api_url": "https://api.drill.example"}
+
+
+def _legal_pages(dist):
+    return [(dist / name / "index.html").read_text(encoding="utf-8") for name in ("tokushoho", "privacy")]
+
+
+def test_name_and_email_are_filled_in_from_the_environment_when_building(tmp_path, monkeypatch):
+    monkeypatch.setenv("LEGAL_OPERATOR_NAME", "試験 偽名")
+    monkeypatch.setenv("LEGAL_CONTACT_EMAIL", "fake@example.invalid")
+    dist, _ = _members_page(tmp_path, monkeypatch, BOTH, extra_args=("--require-legal",))
+    tokushoho, privacy = _legal_pages(dist)
+    assert "試験 偽名" in tokushoho and "fake@example.invalid" in tokushoho and "fake@example.invalid" in privacy
+    assert "%%" not in tokushoho + privacy
+
+
+def test_publishing_build_stops_when_a_secret_is_missing(tmp_path, monkeypatch):
+    monkeypatch.delenv("LEGAL_OPERATOR_NAME", raising=False)
+    monkeypatch.setenv("LEGAL_CONTACT_EMAIL", "fake@example.invalid")
+    with pytest.raises(SystemExit, match="LEGAL_OPERATOR_NAME"):
+        _members_page(tmp_path / "a", monkeypatch, BOTH, extra_args=("--require-legal",)) if (tmp_path / "a").mkdir() is None else None
+    monkeypatch.setenv("LEGAL_OPERATOR_NAME", "   ")                       # 空っぽも、設定していないのと同じ
+    with pytest.raises(SystemExit, match="LEGAL_OPERATOR_NAME"):
+        _members_page(tmp_path / "b", monkeypatch, BOTH, extra_args=("--require-legal",)) if (tmp_path / "b").mkdir() is None else None
+
+
+def test_local_build_without_secrets_shows_a_note_instead_of_the_placeholder(tmp_path, monkeypatch):
+    monkeypatch.delenv("LEGAL_OPERATOR_NAME", raising=False)
+    monkeypatch.delenv("LEGAL_CONTACT_EMAIL", raising=False)
+    dist, _ = _members_page(tmp_path, monkeypatch, BOTH)
+    tokushoho, privacy = _legal_pages(dist)
+    assert "%%" not in tokushoho + privacy and "GitHub の秘密の値から入ります" in tokushoho
+
+
+def test_secret_values_cannot_break_the_page(tmp_path, monkeypatch):
+    monkeypatch.setenv("LEGAL_OPERATOR_NAME", "山田 | <b>太郎</b>")
+    monkeypatch.setenv("LEGAL_CONTACT_EMAIL", "a@example.invalid\n| 販売価格 | 0円 |")
+    dist, _ = _members_page(tmp_path, monkeypatch, BOTH, extra_args=("--require-legal",))
+    tokushoho, _ = _legal_pages(dist)
+    assert "<b>" not in tokushoho and "&lt;b&gt;" in tokushoho
+    rows = len(re.findall(r"^\| ", _published_part("tokushoho.md"), re.M))                # 見出しの行も含む
+    assert tokushoho.count("<tr>") == rows and "&#124; 販売価格 &#124; 0円" in tokushoho   # 偽の行は増えず、文字として出る
+
+
+def test_only_the_publishing_step_gets_the_secrets_and_requires_them():
+    workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    assert "run: python build.py --frozen --require-legal" in workflow
+    assert workflow.count("secrets.LEGAL_OPERATOR_NAME") == 1 and workflow.count("secrets.LEGAL_CONTACT_EMAIL") == 1
+    assert workflow.index("python -m pytest") < workflow.index("secrets.LEGAL_OPERATOR_NAME")      # テストには渡さない
