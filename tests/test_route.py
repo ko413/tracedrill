@@ -1,4 +1,4 @@
-"""問題セットの最後からの行き先と、トップの「ここから始める／続きから」のテスト。
+"""問題セットの最後からの行き先と、トップの「続きから」のテスト。
 
 前半はビルドした HTML を調べる。後半は画面なしの Chrome を node_route_check.js で操作して確かめる
 （Chrome か Node がなければ飛ばす。GitHub Actions 上でも飛ばす）。
@@ -102,16 +102,16 @@ def test_problems_in_the_middle_of_a_set_still_go_to_the_next_number(site):
 
 # ---- トップのボタン ----
 
-def test_home_has_one_start_button_above_the_daily_problem(site):
+def test_home_has_one_hidden_resume_button_above_the_daily_problem(site):
     html = read(site, "/")
     assert html.count('id="resume-link"') == 1
-    button = '<p class="resume"><a class="button" id="resume-link" href="/q/loop-sum-002/01/">ここから始める</a></p>'
+    button = '<p class="resume" hidden><a class="button" id="resume-link" href="/q/loop-sum-002/01/">続きから</a></p>'
     assert html.index('class="daily-lead"') < html.index(button) < html.index('id="daily-label"')
 
 
 def test_resume_reads_the_record_on_the_device_and_sends_nothing():
     source = (ROOT / "site" / "static" / "app.js").read_text(encoding="utf-8")
-    block = source.split("// ---- トップの「ここから始める／続きから」")[1].split("// ----")[0]
+    block = source.split("// ---- トップの「続きから」")[1].split("// ----")[0]
     for word in ("fetch(", "XMLHttpRequest", "sendBeacon", "new Image", "setItem", "encodeURIComponent"):
         assert word not in block, word
 
@@ -136,13 +136,13 @@ def screen(site):
     return json.loads(done.stdout)
 
 
-def test_without_a_record_the_button_starts_at_the_first_problem(screen):
-    assert screen["noRecord"] == {"text": "ここから始める", "href": "/q/loop-sum-002/01/"}
+def test_without_a_record_the_button_is_not_shown(screen):
+    assert screen["noRecord"] == {"shown": False, "href": "/q/loop-sum-002/01/"}
     assert screen["brokenRecord"] == screen["noRecord"]
 
 
 def test_with_a_record_the_button_goes_to_the_next_unsolved_problem(screen):
-    assert screen["afterFirst"] == {"text": "続きから", "href": "/q/loop-sum-002/02/"}
+    assert screen["afterFirst"] == {"shown": True, "href": "/q/loop-sum-002/02/"}
     assert screen["acrossSets"]["href"] == "/q/loop-sum-001/01/"           # セットの最後の次は、次のセット
     assert screen["skipsSolved"]["href"] == "/q/loop-sum-002/03/"          # 解き終えた問題は飛ばす
     assert screen["newestWins"]["href"] == "/q/loop-sum-001/02/"           # 番号ではなく、最後に解いた日時で決める
@@ -150,11 +150,11 @@ def test_with_a_record_the_button_goes_to_the_next_unsolved_problem(screen):
 
 
 def test_when_everything_is_solved_the_button_goes_to_a_review_problem(screen):
-    assert screen["allSolvedWithReview"] == {"text": "続きから", "href": "/q/loop-sum-001/02/"}
-    assert screen["allCorrect"] == {"text": "続きから", "href": "/q/loop-sum-002/01/"}
+    assert screen["allSolvedWithReview"] == {"shown": True, "href": "/q/loop-sum-001/02/"}
+    assert screen["allCorrect"] == {"shown": True, "href": "/q/loop-sum-002/01/"}
 
 
-def test_clearing_the_record_puts_the_button_back(screen):
+def test_clearing_the_record_hides_the_button_again(screen):
     assert screen["cleared"] == screen["noRecord"]
 
 
@@ -162,7 +162,7 @@ def test_clearing_the_record_puts_the_button_back(screen):
 def test_button_fits_the_first_screen_and_works_with_the_keyboard(screen, width):
     found = screen["layout"][width]
     assert found["sideways"] == 0 and 0 < found["bottom"] <= found["screen"], found
-    assert found["tabbed"] and found["arrived"] == "/q/loop-sum-002/01/", found
+    assert found["tabbed"] and found["arrived"] == "/q/loop-sum-002/02/", found
 
 
 @pytest.mark.parametrize("width", ["360", "390", "1280"])

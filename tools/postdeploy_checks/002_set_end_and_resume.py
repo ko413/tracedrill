@@ -1,4 +1,4 @@
-"""変更ごとの確認：セットの最後からの行き先と、トップの「ここから始める／続きから」（2026-12）。"""
+"""変更ごとの確認：セットの最後からの行き先と、トップの「続きから」（2026-12）。"""
 
 import json
 import re
@@ -13,12 +13,9 @@ def check(ctx):
     button = """() => { const a = document.getElementById('resume-link');
                         return [a.textContent, a.getAttribute('href').replace(/^.*(?=\\/q\\/)/, '')]; }"""
 
-    with ctx.item("記録がないと「ここから始める」で、キーボードで最初の問題へ進める"):
+    with ctx.item("記録がないと「続きから」は出ない"):
         page = ctx.open("/")
-        tool.expect(page.evaluate(button) == ["ここから始める", f"/q/{first}/01/"],
-                    f"ボタンが違います: {page.evaluate(button)}")
-        page.locator("#resume-link").press("Enter")
-        page.wait_for_url(f"**/q/{first}/01/")
+        tool.expect(not page.locator("#resume-link").is_visible(), "記録がないのにボタンが出ています")
 
     with ctx.item("記録があると「続きから」で、次の問題を指す"):
         page = ctx.open("/")
@@ -27,6 +24,9 @@ def check(ctx):
         page.reload()
         tool.expect(page.evaluate(button) == ["続きから", f"/q/{first}/02/"],
                     f"ボタンが違います: {page.evaluate(button)}")
+        page.locator("#resume-link").press("Enter")
+        page.wait_for_url(f"**/q/{first}/02/")
+        page.go_back()
     if ctx.page:
         ctx.overflow("トップ（続きから）")
 

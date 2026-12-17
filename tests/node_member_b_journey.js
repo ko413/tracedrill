@@ -110,12 +110,14 @@ async function encryptBundles() {
     return {
       allItems: ['価格', '支払時期', '提供時期', '自動更新', '解約', '返金'].every((w) => words.includes(w)),
       price: words.includes('月額200円') && button.textContent.includes('200円'),
-      refund: words.includes('最初の1か月分') && words.includes('2か月目以降は返金しません')
-        && words.includes('サイトの不具合') && words.includes('月にかかわらず') && words.includes('個別に対応'),
+      // 返金は短い要点＋表記へのリンク。細かい条件は特定商取引法に基づく表記が持つ（test_build.py で確かめる）
+      cancel: words.includes('支払い済みの期間の終わりまで使えます'),
+      refund: words.includes('最初の1か月分のみ返金') && !!terms.querySelector('a[href="/tokushoho/"]'),
       termsComeFirst: !!(terms.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING),
       termsVisible: terms.getClientRects().length > 0,
       legalLink: !!join.querySelector('a[href="/tokushoho/"]') && !!join.querySelector('a[href="/privacy/"]'),
       noSideScroll: document.documentElement.scrollWidth <= innerWidth,
+      noList: !document.querySelector('.mock-list'),       // 会員でない人に、一覧は出さない
       noPassphrase: !document.getElementById('member-pass') && !document.body.innerText.includes('合言葉'),
       noKaomoji: !document.querySelector('script[src*="kaomoji"]')
     };

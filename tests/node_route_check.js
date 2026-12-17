@@ -6,7 +6,7 @@ const ids = JSON.parse(routeJson).flatMap(([set, count]) =>
   Array.from({ length: count }, (_, i) => `${set}/${String(i + 1).padStart(2, '0')}`));
 
 const BUTTON = `(() => { const a = document.getElementById('resume-link');
-  return { text: a.textContent, href: a.getAttribute('href') }; })()`;
+  return { shown: a.getClientRects().length > 0, href: a.getAttribute('href') }; })()`;
 const [firstSet, firstCount] = JSON.parse(routeJson)[0];
 const setLast = `${firstSet}/${String(firstCount).padStart(2, '0')}`;        // 最初のセットの最後の問題
 
@@ -65,7 +65,7 @@ const SIDEWAYS = 'document.documentElement.scrollWidth - document.documentElemen
   for (const width of [360, 390, 1280]) {
     const height = width === 1280 ? 800 : 640;
     await page.viewport(width, height);
-    await open('/');
+    await button([['loop-sum-002/01', 'ok', 10]]);        // 「続きから」は、記録があるときだけ出る
     const found = await page.eval(`({ bottom: document.getElementById('resume-link').getBoundingClientRect().bottom,
       screen: innerHeight, sideways: ${SIDEWAYS} })`);
     found.tabbed = await tabTo('#resume-link');

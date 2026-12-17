@@ -1,16 +1,20 @@
 {% extends "base.html" %}
+{% macro contact_link() %}{% if site.contact.form_url %}<p><a class="button" href="{{ site.contact.form_url }}" rel="noopener">お問い合わせフォームを開く</a></p>
+{% elif site.contact.email %}<p>メール：<a href="mailto:{{ site.contact.email }}">{{ site.contact.email }}</a></p>
+{% else %}<p>お問い合わせ窓口は準備中です。</p>{% endif %}{% endmacro %}
 {% block content %}
 <article>
 <h1>{{ page.title }}</h1>
+{# lead がある原稿（研修・スクール）は、問い合わせの入口を本文より上に置く #}
+{% if lead is defined %}{% if lead %}<p class="lead">{{ lead }}</p>
+{{ contact_link() }}{% endif %}{% endif %}
 <div class="prose">{{ body | safe }}</div>
 {% if children %}
 <ul class="links">{% for child in children %}<li><a href="{{ url(child.path) }}">{{ child.title }}</a> — {{ child.description }}</li>{% endfor %}</ul>
 {% endif %}
-{% if show_contact %}
+{% if show_contact and not (lead is defined and lead) %}
 <h2>お問い合わせ</h2>
-{% if site.contact.form_url %}<p><a class="button" href="{{ site.contact.form_url }}" rel="noopener">お問い合わせフォームを開く</a></p>
-{% elif site.contact.email %}<p>メール：<a href="mailto:{{ site.contact.email }}">{{ site.contact.email }}</a></p>
-{% else %}<p>お問い合わせ窓口は準備中です。</p>{% endif %}
+{{ contact_link() }}
 {% endif %}
 {% if page.path.startswith('/guide/') and has_mock_nav %}
 <p class="mock-cta">力試し：本番と同じ形式の<a href="{{ url('/mock/sample/') }}">無料サンプル模試（16問・80分）</a>もあります。</p>

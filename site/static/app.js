@@ -197,8 +197,9 @@
     return node;
   }
 
-  // ---- トップの「ここから始める／続きから」 ----
+  // ---- トップの「続きから」 ----
   // 学習順（ページの中の route-data）と、この端末の学習記録だけで行き先を決める。外へは何も送らない。
+  // 記録がない端末では、ボタンを出さない（「今日の1問」だけを見せる）。
   // 続きは「最後に解いた問題より後ろの、最初の未着手」。全部解いてあれば要復習、それもなければ先頭。
   function paintResume(P) {
     var link = document.getElementById('resume-link');
@@ -216,7 +217,7 @@
       target = ahead.filter(function (id) { return !P.get(id); })[0] ||
         ahead.filter(function (id) { return P.get(id) === 'ng'; })[0] || ids[0];
     }
-    link.textContent = last ? '続きから' : 'ここから始める';
+    link.parentNode.hidden = !last;
     link.setAttribute('href', problemPath(target));
   }
 
@@ -686,7 +687,7 @@
   setMode(initial);
 })();
 
-/* トップの問題一覧：上の「入門・基礎・中級」のリンクから来たとき、その分類を開く。
+/* トップの問題一覧：分類を指すアドレス（#level-1 など）で来たとき、その分類を開く。
    開閉そのものは details・summary の機能で、このスクリプトがなくても動く。 */
 (function () {
   function openTarget() {
@@ -698,9 +699,5 @@
     }
   }
   window.addEventListener('hashchange', openTarget);
-  document.addEventListener('click', function (event) {
-    var link = event.target.closest ? event.target.closest('.level-entry a') : null;
-    if (link && link.hash === window.location.hash) openTarget();   // 同じリンクをもう一度押したとき
-  });
   openTarget();
 })();

@@ -138,11 +138,6 @@ pre code { border: none; padding: 0; background: none; }
 .daily .after-answer { display: none; }
 .daily .answered .after-answer { display: block; }
 .daily-next { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
-.level-entry { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: 0.6rem; margin: 1.2rem 0 0; }
-.level-entry a { display: block; text-align: center; padding: 0.7rem 0.4rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: var(--fg); }
-.level-entry a strong { display: block; font-size: 1.05rem; }
-.level-entry a span { font-size: 0.8rem; color: var(--muted); }
-
 /* JavaScript が動くときだけ、解答前の内容や選んでいない形式を隠す（動かない環境では全部読める） */
 .problem.js .locked,
 .problem.js .after-answer,
@@ -157,6 +152,7 @@ pre code { border: none; padding: 0; background: none; }
 /* 模試・会員ページ */
 .mock-intro, .mock-summary:not(:empty), .mock-upsell { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.2rem 1rem 0.8rem; margin: 1rem 0; }
 .mock-summary h2, .mock-intro h2 { border: none; margin: 0.8rem 0 0.2rem; }
+.mock-intro.is-sample { background: none; border: 0; padding: 0; }
 .mock-timer { position: sticky; top: 0; z-index: 2; background: var(--accent); color: var(--accent-fg); font-weight: 700; text-align: center; padding: 0.2rem; border-radius: 0 0 6px 6px; font-variant-numeric: tabular-nums; }
 .mock-actions { text-align: center; margin: 1.5rem 0; }
 .mock-wrong .chip { text-decoration: none; display: inline-block; margin: 0.15rem; }
@@ -171,7 +167,7 @@ pre code { border: none; padding: 0; background: none; }
 .mock-question .result:empty { display: none; }
 .mock-question tr.is-answer { background: rgba(26, 127, 75, 0.16); }
 .mock-question tr.is-chosen-wrong { background: rgba(179, 38, 30, 0.14); }
-.home-mock { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.2rem 1rem 0.9rem; }
+.home-mock { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.2rem 1rem 0.9rem; margin-top: 1.2rem; }
 
 /* 顔文字（中身は kaomoji.js）。途中で折り返さない */
 .kaomoji { display: inline-block; white-space: nowrap; margin-left: 0.35em; font-weight: 400; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif; }
@@ -192,7 +188,6 @@ pre code { border: none; padding: 0; background: none; }
 .mock-list .mock-single { display: inline-block; margin-top: 0.2rem; font-size: 0.9rem; }
 
 /* 会員ページ：無料と会員の比較 */
-.member-now { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.9rem; }
 .compare { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
 .compare th, .compare td { border: 1px solid var(--line); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
 .compare thead th { background: var(--card); white-space: nowrap; }
@@ -253,6 +248,7 @@ pre code { border: none; padding: 0; background: none; }
 .member-terms { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.8rem; margin: 0; font-size: 0.92rem; }
 .member-terms dt { font-weight: 700; }
 .member-terms dd { margin: 0; }
+.member-terms .term-more { display: block; font-size: 0.9em; }
 .member-join .button { margin-top: 0.7rem; }
 .member-login input[type="email"] { font-family: inherit; }
 .member-notice { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.9rem; }

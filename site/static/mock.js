@@ -183,7 +183,9 @@
     var pending = el('span', { 'class': 'mock-pending', 'aria-live': 'polite' });
     var footer = el('div', { 'class': 'mock-actions', hidden: '' }, [pending, el('p', {}, [gradeButton])]);
 
-    var intro = el('div', { 'class': 'mock-intro' }, [
+    // サンプル模試は、題名と説明がページの上にあるので、ここには始めるボタンだけを置く
+    var sample = !!options;
+    var intro = el('div', { 'class': sample ? 'mock-intro is-sample' : 'mock-intro' }, sample ? [] : [
       el('h2', { text: bundle.title }),
       el('p', { text: isMock
         ? total + '問・' + bundle.minutes + '分。本番と同じく、行番号のないプログラムを読んで解答群から選びます。'
@@ -207,7 +209,7 @@
       startButton.textContent = '最初からやり直す';
     }
     // ボタンは説明文より前に置く（スマホの最初の画面に入るように）
-    intro.insertBefore(el('p', { 'class': 'mock-start' }, [resumeButton, startButton]), intro.children[1]);
+    intro.insertBefore(el('p', { 'class': 'mock-start' }, [resumeButton, startButton]), sample ? intro.firstChild : intro.children[1]);
 
     [intro, summary, timerBar, paper, footer].forEach(function (node) { app.appendChild(node); });
 
@@ -375,7 +377,7 @@
     var input = el('input', { type: 'text', id: 'member-pass', autocomplete: 'off', autocapitalize: 'characters',
       placeholder: '例：ABCD-EFGH-JKMN-PQRS', 'aria-describedby': 'member-pass-note' });
     var button = el('button', { type: 'submit', 'class': 'button', text: '開く' });
-    var note = el('p', { 'class': 'note', id: 'member-pass-note', 'aria-live': 'polite', text: message || '' });
+    var note = el('p', { 'class': 'note', id: 'member-pass-note', 'aria-live': 'polite', text: message || 'note の会員限定記事でお知らせしています（毎月変わります）。' });
     var form = el('form', { 'class': 'member-login' }, [
       el('label', { 'for': 'member-pass', text: hasSingles ? '合言葉（会員の方は今月の合言葉、単品で購入した方はその回の合言葉）' : '今月の合言葉' }),
       input, button, note]);
@@ -400,23 +402,29 @@
   // 申込みの前に読めるようにする内容（特定商取引法 12条の6 の最終確認の画面に準じる）。変えたら特商法の表記も直す
   function billingTerms(price) {
     var rows = [
-      ['内容', '毎月の模試・これまでの模試・先行公開ドリル（1か月ごとの利用）'],
+      ['内容', '模試と先行公開ドリル'],
       ['価格', '月額' + price + '円（税込）'],
-      ['支払方法', 'クレジットカード（決済は Stripe のページ）'],
-      ['支払時期', 'お申込み時に最初の1か月分。以後、毎月の更新日に自動で請求'],
-      ['提供時期', 'お支払いの完了後すぐ'],
-      ['自動更新', '解約するまで、1か月ごとに自動で更新します'],
-      ['解約', '会員ページの「支払い・解約」からいつでも。次の更新日の前日までに解約すると、次の請求はありません。支払い済みの期間の終わりまで使えます'],
-      ['返金', 'ご自身の都合で解約する場合は、初めてのご入会の最初の1か月分だけ返金します（次の更新日の前日までにご連絡ください）。2か月目以降は返金しません（解約すると、次の更新から請求されません）。サイトの不具合で使えなかった場合は、月にかかわらず、ご連絡いただければ個別に対応します（返金を含みます）']
+      ['支払方法', 'クレジットカード（Stripe）'],
+      ['支払時期', '申込み時と、毎月の更新日'],
+      ['提供時期', '支払い完了後すぐ'],
+      ['自動更新', '解約するまで毎月更新'],
+      ['解約', '更新日の前日まで、会員ページで', '支払い済みの期間の終わりまで使えます'],
+      ['返金', '初めての入会の最初の1か月分のみ返金できます。詳しくは']
     ];
     return el('dl', { 'class': 'member-terms' }, rows.reduce(function (nodes, row) {
-      return nodes.concat([el('dt', { text: row[0] }), el('dd', { text: row[1] })]);
+      var value = el('dd', { text: row[1] });
+      if (row[2]) value.appendChild(el('span', { 'class': 'term-more', text: row[2] }));
+      if (row[0] === '返金') {
+        value.appendChild(el('a', { href: root.getAttribute('data-legal-url') || '', text: '特定商取引法に基づく表記' }));
+        value.appendChild(document.createTextNode('へ'));
+      }
+      return nodes.concat([el('dt', { text: row[0] }), value]);
     }, []));
   }
 
   function billingJoinNode(price) {
     var button = el('button', { type: 'button', 'class': 'button', text: 'サイトで入会する（月額' + price + '円）' });
-    var note = el('p', { 'class': 'note', 'aria-live': 'polite', text: 'ボタンを押すと、Stripe の決済ページに移ります。内容を確かめてから支払います。' });
+    var note = el('p', { 'class': 'note', 'aria-live': 'polite', text: '' });
     var links = el('p', { 'class': 'note' }, [
       el('a', { href: root.getAttribute('data-legal-url') || '', text: '特定商取引法に基づく表記' }),
       document.createTextNode('　'),
@@ -436,7 +444,7 @@
     var input = el('input', { type: 'email', id: 'member-email', autocomplete: 'email', inputmode: 'email',
       placeholder: '入会したときのメールアドレス', 'aria-describedby': 'member-email-note' });
     var button = el('button', { type: 'submit', 'class': 'button', text: 'ログイン用のリンクを送る' });
-    var note = el('p', { 'class': 'note', id: 'member-email-note', 'aria-live': 'polite', text: '' });
+    var note = el('p', { 'class': 'note', id: 'member-email-note', 'aria-live': 'polite', text: 'メールで届くリンクからログインします。' });
     var form = el('form', { 'class': 'member-login' }, [
       el('label', { 'for': 'member-email', text: (window.MemberAuth.method === 'email' ? '会員の方' : 'サイトで入会した方') + '：メールアドレス' }), input, button, note]);
     form.addEventListener('submit', function (event) {
@@ -526,13 +534,16 @@
         if (!openAll && passphraseOn) {
           var message = expired ? '会員の合言葉が新しくなりました。note の会員限定記事で、今月の合言葉を確認してください。' : '';
           status.appendChild(loginNode(message, function () { window.location.reload(); }, singleIds));
-          if (!billing) status.appendChild(el('p', {}, [joinLink('note で会員になる')]));
+          if (!billing && !noteUrl) status.appendChild(el('p', {}, [joinLink('note で会員になる')]));
         }
-        status.appendChild(el('h2', { text: keys ? '模試・ドリルを選ぶ' : '会員が解ける模試・ドリル' }));
-        if (openAll) {
-          status.appendChild(el('p', { 'class': 'note', text: '過去の回（バックナンバー）も、すべて解けます。結果はこの端末に記録されます。' }));
+        // 一覧は、開けるものがある人にだけ出す（会員でない人には、上の特典の行で件数を伝える）
+        if (keys) {
+          status.appendChild(el('h2', { text: '模試・ドリルを選ぶ' }));
+          if (openAll) {
+            status.appendChild(el('p', { 'class': 'note', text: '過去の回（バックナンバー）も、すべて解けます。結果はこの端末に記録されます。' }));
+          }
+          status.appendChild(listNode(index, keys));
         }
-        status.appendChild(listNode(index, keys));
         if (keys && passphraseOn && !signedIn) {
           var out = el('button', { type: 'button', 'class': 'chip', text: 'この端末の合言葉を消す' });
           out.addEventListener('click', function () { window.MemberAuth.logout(); window.location.reload(); });

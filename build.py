@@ -912,7 +912,7 @@ class Builder:
         title = meta.get("title", name)
         self.render("page.html", path, title=title, description=meta.get("description", ""),
                     og_image=image, breadcrumbs=[{"name": "トップ", "path": "/"}, {"name": title, "path": path}],
-                    body=body, children=[], show_contact=show_contact, noindex=noindex)
+                    body=body, children=[], show_contact=show_contact, noindex=noindex, lead=meta.get("lead", ""))
 
     def write_extras(self) -> None:
         site = self.site

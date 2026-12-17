@@ -267,7 +267,7 @@ def test_saving_refuses_to_overwrite_an_existing_file(tmp_path):
 
 def test_home_shows_one_problem_first_and_keeps_a_short_description(site):
     page = (site / "index.html").read_text(encoding="utf-8")
-    first_screen, rest = page.split('class="level-entry"')
+    first_screen, rest = page.split('id="algorithms"')
     assert 'id="daily-body"' in first_screen and 'class="giji-code"' in first_screen
     assert first_screen.count('name="daily"') == 4 and "解答する" in first_screen
     # 「今日の1問」は説明文の中ではなく、問題の枠のすぐ上の独立した見出し
@@ -450,7 +450,7 @@ def test_member_page_shows_what_members_get_now_and_counts_join_clicks(site):
         pytest.skip("site/members/ がまだありません")
     kinds = [b["kind"] for b in json.loads((members_dir / "index.json").read_text(encoding="utf-8"))["bundles"]]
     page = (site / "members" / "index.html").read_text(encoding="utf-8")
-    assert f"模試 {kinds.count('mock')}回分（{kinds.count('mock') * 16}問）" in page
+    assert f"いま<strong>模試 {kinds.count('mock')}回分</strong>" in page
     table = page.split('<table class="compare">')[1].split("</table>")[0]
     assert table.count("<tr>") == 7 and "月額980円" in table and f"いま{kinds.count('mock')}回分" in table
     shown = re.search(r"練習問題（(\d+)題材・(\d+)問）", table)        # 題材数と問題数は、ビルドした実際の数から出す
@@ -477,8 +477,8 @@ def test_entry_pages_put_the_next_action_first(site):
     if (ROOT / "site" / "members" / "sample.json").exists():
         assert 'class="mock-cta"' in problem and "/mock/sample/" in problem.split('class="mock-cta"')[1][:200]
         sample = (site / "mock/sample/index.html").read_text(encoding="utf-8")
-        assert sample.index('id="mock-app"') < sample.index("この模試について")     # 始めるボタンの枠が、説明より前
-        assert sample.count("data-hide-on-start") == 3
+        assert sample.index('id="mock-app"') < sample.index("情報セキュリティ")   # 始めるボタンの枠が、注意書きより前
+        assert sample.count("data-hide-on-start") == 2
         home = (site / "index.html").read_text(encoding="utf-8")
         assert home.index('class="home-mock"') < home.index('id="algorithms"')      # 模試の案内は、長い一覧より前
         assert 'href="/members/">会員</a>' in header
@@ -506,12 +506,11 @@ def test_home_lists_algorithms_in_collapsed_groups_that_keep_their_links(site):
     for level, _, count, body in groups:
         links = re.findall(r'<li data-progress-set="[a-z0-9-]+" data-progress-total="\d+"><a href="([^"]+)">', body)
         assert len(links) == int(count) > 0                              # 見出しの数と中身が合う。閉じていても HTML に残る
-        assert f'href="#level-{level}"' in page                          # 上の入口のリンクの行き先がある
     listed = sum(int(count) for _, _, count, _ in groups)
     section = page.split('id="algorithms"')[1].split("</section>")[0]
     assert listed == section.count('<li data-progress-set=')                        # 分類の外に置き去りの題材がない
-    # 一覧より上の順番は変えない：今日の1問 → レベルの入口 → 模試の案内 → 一覧
-    order = [page.index(mark) for mark in ('id="daily"', 'class="level-entry"', 'id="algorithms"')]
+    # 一覧より上の順番は変えない：今日の1問 → 模試の案内 → 一覧
+    order = [page.index(mark) for mark in ('id="daily"', 'id="algorithms"')]
     assert order == sorted(order)
 
 
@@ -553,7 +552,7 @@ def test_both_mode_loads_passphrase_and_plan_b_side_by_side(tmp_path, monkeypatc
     assert 'data-member-api="https://api.drill.example"' in html and 'data-price="200"' in html
     assert "月額200円" in html and "980" not in html                              # site.yaml の 980 は note の価格
     assert 'data-legal-url="/tokushoho/"' in html and 'data-privacy-url="/privacy/"' in html
-    assert "サイトで入会する" in html and "今月の合言葉" in html                    # 両方の案内が出る
+    assert "data-join>入会する" in html and "会員の方：ログイン" in html           # サイトでの入会が出る（合言葉の欄は member.js が出す）
     assert 'href="/tokushoho/"' in html and 'href="/privacy/"' in html
     assert "kaomoji.js" not in html
     for name, title in (("tokushoho", "特定商取引法に基づく表記"), ("privacy", "プライバシーポリシー")):
@@ -572,7 +571,7 @@ def test_both_mode_loads_passphrase_and_plan_b_side_by_side(tmp_path, monkeypatc
 def test_stripe_mode_drops_the_passphrase_module(tmp_path, monkeypatch):
     _, html = _members_page(tmp_path, monkeypatch, {"price": 980, "method": "stripe", "api_url": "https://api.drill.example"})
     assert "/static/member.js" not in html and "/static/member-b.js" in html
-    assert "サイトで入会する" in html and "今月の合言葉" not in html and "note で会員になる" not in html
+    assert "data-join>入会する" in html and "合言葉" not in html and "note で会員になる" not in html
 
 
 def test_plan_b_cannot_be_switched_on_without_api_url_or_legal_pages(tmp_path, monkeypatch):
