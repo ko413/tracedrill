@@ -34,6 +34,7 @@ const STALE_AFTER = 12 * 60 * 60;          // これより古い状態は、鍵�
 const SIGNATURE_TOLERANCE = 5 * 60;
 const ACTIVE = ['active', 'trialing'];     // 模試を開ける状態。past_due（支払い失敗）は開けない
 const COOKIE = 'td_session';
+const STRIPE_API_VERSION = '2026-11-18.endive';   // ダッシュボードの既定の版が上がっても、動きを変えない
 
 // ---------- 小さな道具 ----------
 
@@ -112,7 +113,7 @@ function form(params, prefix = '', out = new URLSearchParams()) {
 }
 
 async function stripe(env, method, path, params) {
-  const init = { method, headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` } };
+  const init = { method, headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'Stripe-Version': STRIPE_API_VERSION } };
   let url = `https://api.stripe.com/v1${path}`;
   if (params && method === 'GET') url += `?${form(params)}`;
   else if (params) {
@@ -266,7 +267,7 @@ async function checkout(env, request) {
   const site = env.SITE_URL.replace(/\/$/, '');
   const params = {
     mode: plan.mode || 'subscription',
-    payment_method_types: { 0: 'card' },                  // カード決済のみ（Stripe の画面の設定に左右されないように）
+    allowed_payment_method_types: { 0: 'card' },          // カード決済のみ（Stripe の画面の設定に左右されないように）
     line_items: { 0: { price: plan.price, quantity: 1 } },
     success_url: `${site}/members/?joined={CHECKOUT_SESSION_ID}`,
     cancel_url: `${site}/members/`,

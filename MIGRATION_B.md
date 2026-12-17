@@ -9,6 +9,8 @@
 > - 確かめた：Workers と会員ページの通し（偽物の Stripe・メール相手）、手元の起動に使う `wrangler` のコマンド（4.173.1。ログインは不要）。
 > - 確かめていない：本物の Stripe・Cloudflare・Resend との接続。**管理画面のボタンや項目の名前**は、公式の説明を開ける環境がなく、
 >   多くが未確認です（「※画面名は未確認」と書いた所）。違っていたら、近い名前を探してください。
+> - 2026-12-16 のサンドボックス確認：決済ページの作成で `payment_method_types` が断られ（→ `allowed_payment_method_types`）、
+>   Stripe CLI 1.56.4 の `listen` には `--events` の指定が必要と分かったので、直した。
 
 ## 決まったこと
 
@@ -126,7 +128,7 @@ PLANS='{"member": {"price": "（A-2 の 3 の price_…）", "mode": "subscripti
 **1つ目（通知の転送）**
 ```
 stripe login
-stripe listen --forward-to localhost:8787/webhook
+stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_succeeded,invoice.payment_failed --forward-to localhost:8787/webhook
 ```
 `stripe login` はブラウザが開きます。**サンドボックスを選んで**許可します（※画面は未確認）。
 `listen` が表示する `whsec_…` を、別のターミナルで `nano ~/giji-trainer/worker/.dev.vars` を開いて入れます。このターミナルは開いたままにします。
@@ -286,8 +288,8 @@ npx wrangler secret put MAIL_API_KEY
 ```
 `MAIL_API_KEY` は、本番用のキーを Resend で作り直して入れます。
 6. Stripe 本番の「開発者」→「Webhook」→「送信先を追加」（※画面名は未確認）。URL は `https://api.tracedrill.com/webhook`。イベント：
-   `checkout.session.completed`、`customer.subscription.created`、`customer.subscription.updated`、`customer.subscription.deleted`、
-   `invoice.paid`、`invoice.payment_failed`。表示された署名の値を登録します。
+   `checkout.session.completed`、`checkout.session.async_payment_succeeded`、`customer.subscription.created`、`customer.subscription.updated`、
+   `customer.subscription.deleted`、`invoice.paid`、`invoice.payment_succeeded`、`invoice.payment_failed`。表示された署名の値を登録します。
 ```
 npx wrangler secret put STRIPE_WEBHOOK_SECRET
 ```

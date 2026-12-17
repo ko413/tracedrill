@@ -10,7 +10,7 @@ const API = 'https://api.tracedrill.com';
 const WEBHOOK_SECRET = ['whsec', 'fake-for-tests'].join('_');
 const KEYS = { 'mock-001': 'S0VZMQ==', 'mock-002': 'S0VZMg==', 'early-queue-ring-001': 'S0VZMw==' };
 
-let clock, kv, env, stripeState, mails, stripeCalls, stripeDown;
+let clock, kv, env, stripeState, mails, stripeCalls, stripeVersions, stripeDown;
 
 class FakeKV {
   constructor() { this.map = new Map(); this.writes = 0; }
@@ -43,6 +43,7 @@ async function fakeFetch(input, init = {}) {
   assert.equal(url.host, 'api.stripe.com');
   assert.equal(init.headers.Authorization, 'Bearer stripe-key');
   stripeCalls.push(`${init.method} ${url.pathname}`);
+  stripeVersions.push(init.headers['Stripe-Version']);
   if (stripeDown) return reply({ error: { type: 'api_error' } }, 500);
   const path = url.pathname.replace('/v1', '');
   let m;
@@ -75,7 +76,7 @@ beforeEach(() => {
   Date.now = () => clock * 1000;
   globalThis.fetch = fakeFetch;
   kv = new FakeKV();
-  mails = []; stripeCalls = []; stripeDown = false;
+  mails = []; stripeCalls = []; stripeVersions = []; stripeDown = false;
   stripeState = { customers: {}, subscriptions: [], checkouts: {} };
   env = { MEMBERS: kv, STRIPE_SECRET_KEY: 'stripe-key', STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET, MAIL_API_KEY: 'mail-key',
     MAIL_FROM: 'ドリル <login@tracedrill.com>', SITE_URL: SITE,
@@ -170,9 +171,19 @@ test('入会ボタン：Stripe の決済ページの URL を返し、月額・�
   assert.match(sent['custom_text[submit][message]'], /2か月目以降は返金しません/);
   assert.match(sent['custom_text[submit][message]'], /サイトの不具合.*月にかかわらず.*個別に対応します（返金を含みます）/);
   assert.ok(sent['custom_text[submit][message]'].length < 1200);                          // Stripe の文字数の上限
-  assert.equal(sent['payment_method_types[0]'], 'card');                                  // カード決済のみ
-  assert.equal(sent['payment_method_types[1]'], undefined);
+  assert.equal(sent['allowed_payment_method_types[0]'], 'card');                          // カード決済のみ
+  assert.equal(sent['allowed_payment_method_types[1]'], undefined);
+  assert.equal(sent['payment_method_types[0]'], undefined);                               // この版の API では使えない
   assert.equal(sent['consent_collection[terms_of_service]'], undefined);       // 利用規約の URL がなければ、同意欄は出さない
+});
+
+test('Stripe への要求には、決めた API の版を必ず付ける（ダッシュボードの既定の版に左右されない）', async () => {
+  await call('POST', '/checkout', { body: {} });                // POST
+  const session = await join();                                  // 契約の読み取り（GET）
+  await call('POST', '/claim', { body: { session_id: session.id } });
+  await call('POST', '/portal', { cookie: (await signIn()).cookie });
+  assert.ok(stripeCalls.some((c) => c.startsWith('GET ')) && stripeCalls.some((c) => c.startsWith('POST ')));
+  assert.deepEqual(stripeVersions, stripeCalls.map(() => '2026-11-18.endive'));
 });
 
 test('利用規約の URL を設定すると、同意のチェックが必須になる', async () => {
