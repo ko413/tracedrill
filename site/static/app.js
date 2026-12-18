@@ -635,7 +635,7 @@
     sheetGo.hidden = !last;
     sheetExplain.setAttribute('href', '#result-' + index);
     root.classList.add('sheet-open');
-    sheetTitle.focus({ preventScroll: true });             // Tab の次は「続ける」
+    (last ? sheetGo : sheetNext).focus({ preventScroll: true });   // 答えた直後は「続ける」に焦点。Enter で進める
   }
 
   function hideSheet() {

@@ -174,14 +174,10 @@ def test_only_one_choice_can_be_selected(screen):
 
 @pytest.mark.parametrize("form", ["practice", "exam", "daily"])
 def test_one_tab_to_the_answer_button_then_focus_moves_to_the_result(screen, form):
-    """練習形式は下の帯の見出し、本番形式と今日の1問は結果の欄に焦点が移る。"""
+    """練習形式は下の帯の「続ける」、本番形式と今日の1問は結果の欄に焦点が移る。"""
     found = screen["keyboard"][form]
     assert found["tabs"] == 1, found
     assert found["result"] and found["verdict"] and found["verdictOnScreen"], found
-
-
-def test_tab_after_the_lesson_sheet_title_goes_to_continue(screen):
-    assert screen["keyboard"]["practice"]["nextIsContinue"]
 
 
 @pytest.mark.parametrize("width", ["360", "390", "1280"])

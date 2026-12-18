@@ -404,14 +404,20 @@ body.lesson main { padding-top: 0; }
 .lesson-sheet.is-wrong { background: var(--ng-bg); color: var(--ng-fg); border-top-color: var(--ng-btn); }
 .lesson-sheet > * { max-width: 36rem; width: 100%; margin: 0 auto; }
 .sheet-title { grid-area: title; margin: 0; font-size: 1.25rem; font-weight: 800; line-height: 1.6; }
-.sheet-title:focus { outline: none; }
-.sheet-title:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .sheet-answer { grid-area: answer; margin: 0 0 0.5rem; font-family: var(--mono); font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-explain { grid-area: explain; align-self: center; justify-self: end; width: auto; margin: 0; padding: 0.4rem 0; color: inherit; font-size: 0.9rem; font-weight: 700; }
 .sheet-next, .sheet-go { grid-area: go; display: flex; width: 100%; }
 .sheet-go[hidden], .sheet-next[hidden] { display: none; }
 .lesson-sheet.is-wrong .button { background: var(--ng-btn); color: #ffffff; box-shadow: 0 4px 0 var(--ng-deep); }
 .lesson-sheet.is-wrong .button:active { box-shadow: 0 2px 0 var(--ng-deep); }
+/* 答えた直後は「続ける」に焦点がある。枠はキーボードのときだけ（:focus には付けない）。ボタンとのあいだは2px */
+.lesson-sheet .button:focus { outline: none; }
+.lesson-sheet.is-correct .button:focus-visible { outline: 3px solid #13722f; outline-offset: 2px; border-radius: var(--radius); }
+.lesson-sheet.is-wrong .button:focus-visible { outline: 3px solid #a8221e; outline-offset: 2px; border-radius: var(--radius); }
+@media (prefers-color-scheme: dark) {
+  .lesson-sheet.is-correct .button:focus-visible { outline-color: #4ade80; }
+  .lesson-sheet.is-wrong .button:focus-visible { outline-color: #fca5a5; }
+}
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .problem.js[data-mode="practice"] .lesson-sheet { animation: none; } .lesson-meter span { transition: none; } }
 /* 最後の設問の結果の中の「次の問題」は、帯の「続ける」と同じなので出さない */

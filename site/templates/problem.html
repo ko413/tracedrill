@@ -101,9 +101,9 @@
 </div>
 </div>
 
-{# 答えたあとに下から出る帯。見出しに焦点が移り、Tab の次が「続ける」。最後の設問では、次の問題へのリンクになる #}
+{# 答えたあとに下から出る帯。答えた直後は「続ける」に焦点が移る（正誤は role=status で読み上げる）。最後の設問では、次の問題へのリンクになる #}
 <div class="lesson-sheet" id="lesson-sheet" role="status" hidden>
-  <p class="sheet-title" id="sheet-title" tabindex="-1"></p>
+  <p class="sheet-title" id="sheet-title"></p>
   <p class="sheet-answer" id="sheet-answer"></p>
   <button type="button" class="button sheet-next" id="sheet-next">続ける</button>
   <a class="button sheet-go" id="sheet-go" href="{% if next_path %}{{ url(next_path) }}{% else %}{{ url(end_path) }}{% endif %}" hidden>続ける</a>

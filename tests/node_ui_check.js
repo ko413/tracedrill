@@ -23,11 +23,12 @@ const FOCUS = `(() => {
     verdictOnScreen: !!v && v.top >= 0 && v.bottom <= innerHeight + 1 };
 })()`;
 
-// 練習形式：答えると下の帯の見出しに焦点が移る（role="status" の帯）。次の Tab は「続ける」
+// 練習形式：答えた直後に、下の帯（role="status"）の「続ける」に焦点がある。正誤の言葉は帯の見出し
 const SHEET = `(() => {
-  const a = document.activeElement, v = a.getBoundingClientRect(), sheet = document.getElementById('lesson-sheet');
-  return { result: a.id === 'sheet-title' && !!sheet && sheet.getAttribute('role') === 'status',
-    verdict: a.textContent, verdictOnScreen: v.top >= 0 && v.bottom <= innerHeight + 1 };
+  const a = document.activeElement, t = document.getElementById('sheet-title'), v = t.getBoundingClientRect(),
+    sheet = document.getElementById('lesson-sheet');
+  return { result: a.id === 'sheet-next' && !!sheet && sheet.getAttribute('role') === 'status',
+    verdict: t.textContent, verdictOnScreen: v.top >= 0 && v.bottom <= innerHeight + 1 };
 })()`;
 
 (async () => {
@@ -77,8 +78,6 @@ const SHEET = `(() => {
   })()`);
   await open('/q/loop-sum-001/01/');
   out.keyboard.practice = await solve('.question[data-kind=practice]', SHEET);
-  await page.key('Tab');
-  out.keyboard.practice.nextIsContinue = await page.eval(`document.activeElement.id === 'sheet-next'`);
   await open('/q/loop-sum-001/01/#exam');
   out.keyboard.exam = await solve('.question[data-kind=exam]');
   await open('/');

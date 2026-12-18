@@ -6,20 +6,32 @@
 NAME = "問題ページの流れ（1画面に設問1つ）"
 
 QUESTIONS = ".question[data-kind=practice]"
+RED = ("rgb(168, 34, 30)", "rgb(252, 165, 165)")      # #a8221e、ダークは #fca5a5
+GREEN = ("rgb(19, 114, 47)", "rgb(74, 222, 128)")     # #13722f、ダークは #4ade80
 
 
 def answers(page):
     return page.evaluate("JSON.parse(document.getElementById('quiz-data').textContent).practice.map(q => q.answer)")
 
 
-def pick(page, index, right):
+def pick(page, index, right, mouse=False):
     """index 番目の設問で、正しい選択肢（right が真）か、まちがいの選択肢を選ぶ。"""
     section = page.locator(QUESTIONS).nth(index)
     answer = answers(page)[index]
     values = section.locator("input[type=radio]").evaluate_all("els => els.map(e => e.value)")
     value = answer if right else next(v for v in values if v != answer)
-    section.locator(f"input[type=radio][value='{value}']").check()
+    radio = section.locator(f"input[type=radio][value='{value}']")
+    if mouse:
+        radio.locator("xpath=..").click()
+    else:
+        radio.check()
     return section
+
+
+def ring(page):
+    """いま焦点のある要素の枠（outline）の色。枠がなければ "none"。"""
+    return page.evaluate("""(() => { const s = getComputedStyle(document.activeElement);
+        return s.outlineStyle === 'none' || parseFloat(s.outlineWidth) === 0 ? 'none' : s.outlineColor; })()""")
 
 
 def check(ctx):
@@ -57,7 +69,7 @@ def check(ctx):
     with ctx.item("答えると帯が出て、続けるで次の設問へ進む（不正解は赤、正解は緑）"):
         page = ctx.open(ctx.pages["problem"], width=390)
         total = page.locator(QUESTIONS).count()
-        section = pick(page, 0, False)
+        section = pick(page, 0, False, mouse=True)
         section.locator(".answer-button").click()
         sheet = page.locator("#lesson-sheet")
         sheet.wait_for(state="visible")
@@ -65,23 +77,30 @@ def check(ctx):
                     "不正解の帯（赤・role=status）になっていません")
         tool.expect(page.locator("#sheet-title").inner_text().startswith("おしい！"), "不正解の言葉が違います")
         tool.expect(page.locator("#sheet-answer").inner_text().startswith("正解："), "正解が帯にありません")
-        tool.expect(page.evaluate("document.activeElement.id") == "sheet-title", "焦点が帯の見出しにありません")
-        page.keyboard.press("Tab")
-        tool.expect(page.evaluate("document.activeElement.id") == "sheet-next", "Tab の次が「続ける」ではありません")
+        # 答えた直後は「続ける」に焦点がある（Tab も Option＋Tab も使わない）。マウスで解答したので、枠は出ない
+        tool.expect(page.evaluate("document.activeElement.id") == "sheet-next", "焦点が「続ける」にありません")
+        tool.expect(ring(page) == "none", "マウスで解答したのに、焦点の枠が出ています")
         page.wait_for_timeout(400)                       # 帯がせり上がる動きが終わるのを待つ
         shown = page.locator("#lesson-sheet").bounding_box()
         tool.expect(shown["y"] + shown["height"] <= page.viewport_size["height"] + 1, "帯が画面の下に収まっていません")
         if ctx.page:
             ctx.overflow("問題（練習・不正解の帯）")
             page.set_viewport_size({"width": 390, "height": 800})
-        page.locator("#sheet-next").click()
+        page.keyboard.press("Enter")                     # キーボードだけで「続ける」を押す
         tool.expect(not sheet.is_visible(), "続けたのに帯が残っています")
         tool.expect(page.locator(QUESTIONS + ":visible").count() == 1
                     and page.locator(QUESTIONS).nth(1).is_visible(), "設問2に進んでいません")
         tool.expect(page.locator("#lesson-count").inner_text().strip() == f"設問 2/{total}", "「設問 2/N」になっていません")
         section = pick(page, 1, True)
-        section.locator(".answer-button").click()
+        radio = section.locator("input[type=radio]:checked")
+        radio.focus()
+        page.keyboard.press("Space")                     # キーボードで解答する（選ぶ → 解答する を Enter）
+        section.locator(".answer-button").focus()
+        page.keyboard.press("Enter")
         sheet.wait_for(state="visible")
+        tool.expect(page.evaluate("document.activeElement.id") == "sheet-next", "キーボードで解答したあと、焦点が「続ける」にありません")
+        tool.expect(ring(page) != "none", "キーボードで解答したのに、焦点の枠が出ていません")
+        tool.expect(ring(page) in GREEN, f"正解の帯の枠が濃い緑ではありません: {ring(page)}")
         tool.expect("is-correct" in sheet.get_attribute("class") and
                     page.locator("#sheet-title").inner_text().startswith("正解！"), "正解の帯（緑）になっていません")
 
@@ -92,6 +111,18 @@ def check(ctx):
         tool.expect(page.locator("#sheet-go").get_attribute("href") == goal,
                     f"行き先が違います: {page.locator('#sheet-go').get_attribute('href')}（下の「次の問題」は {goal}）")
         tool.expect(page.locator("#sheet-next").is_hidden(), "最後なのに、次の設問へ進むボタンが出ています")
+        tool.expect(page.evaluate("document.activeElement.id") == "sheet-go", "最後の設問のあと、焦点が「続ける」（次の問題）にありません")
+
+    with ctx.item("キーボードで不正解にすると、「続ける」に焦点があり、枠は濃い赤"):
+        page = ctx.open(ctx.pages["problem"], width=390)
+        section = pick(page, 0, False)
+        section.locator("input[type=radio]:checked").focus()
+        page.keyboard.press("Space")
+        section.locator(".answer-button").focus()
+        page.keyboard.press("Enter")
+        page.locator("#lesson-sheet").wait_for(state="visible")
+        tool.expect(page.evaluate("document.activeElement.id") == "sheet-next", "焦点が「続ける」にありません")
+        tool.expect(ring(page) in RED, f"不正解の帯の枠が濃い赤ではありません: {ring(page)}")
 
     with ctx.item("本番形式では、上の帯もサイト全体のメニューも今までどおり"):
         page = ctx.open(ctx.pages["problem"] + "#exam", width=390)

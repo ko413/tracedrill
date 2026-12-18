@@ -82,9 +82,9 @@ const SIDEWAYS = 'document.documentElement.scrollWidth - document.documentElemen
       await tabTo(`${section} .answer-button`);
       await page.key('Enter');
       await sleep(100);
-      if (i < total - 1) { await page.key('Tab'); await page.key('Enter'); await sleep(100); }     // 帯の「続ける」で次の設問へ
+      if (i < total - 1) { await page.key('Enter'); await sleep(100); }     // 帯の「続ける」で次の設問へ
     }
-    const end = { sideways: await page.eval(SIDEWAYS), focused: await tabTo('#sheet-go') };
+    const end = { sideways: await page.eval(SIDEWAYS), focused: await page.eval(`document.activeElement.id === 'sheet-go'`) };
     end.arrived = await enter();
     out.setEnd[width] = end;
   }
