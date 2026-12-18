@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>{{ page.full_title }}</title>
 <meta name="description" content="{{ page.description }}">
 <link rel="canonical" href="{{ page.canonical }}">
@@ -17,6 +18,9 @@
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{{ url('/static/favicon.svg') }}" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1+Code:wght@400;600&family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap">
 <link rel="stylesheet" href="{{ url('/static/style.css') }}?v={{ build_id }}">
 {% if page.breadcrumbs %}<script type="application/ld+json">{{ page.breadcrumb_json | safe }}</script>{% endif %}
 </head>
