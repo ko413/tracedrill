@@ -49,7 +49,7 @@ def _hint_block(html):
     """練習形式のヒントの枠（ページに1つだけ）。"""
     blocks = html.split('<div class="hints">')[1:]
     assert len(blocks) == 1
-    return blocks[0].split('<section class="question')[0]
+    return blocks[0].split("この題材の解説")[0]           # ヒントは選択肢の下のリンクの行にある
 
 
 def test_hints_open_one_at_a_time(site):
@@ -174,13 +174,14 @@ def test_only_one_choice_can_be_selected(screen):
 
 @pytest.mark.parametrize("form", ["practice", "exam", "daily"])
 def test_one_tab_to_the_answer_button_then_focus_moves_to_the_result(screen, form):
+    """練習形式は下の帯の見出し、本番形式と今日の1問は結果の欄に焦点が移る。"""
     found = screen["keyboard"][form]
     assert found["tabs"] == 1, found
     assert found["result"] and found["verdict"] and found["verdictOnScreen"], found
 
 
-def test_tab_after_the_result_goes_forward_not_back_to_the_top(screen):
-    assert screen["keyboard"]["practice"]["nextInsideResultOrLater"]
+def test_tab_after_the_lesson_sheet_title_goes_to_continue(screen):
+    assert screen["keyboard"]["practice"]["nextIsContinue"]
 
 
 @pytest.mark.parametrize("width", ["360", "390", "1280"])

@@ -76,14 +76,15 @@ const SIDEWAYS = 'document.documentElement.scrollWidth - document.documentElemen
     await open(`/q/${setLast}/`);
     const total = await page.eval(`document.querySelectorAll('.question[data-kind=practice]').length`);
     for (let i = 0; i < total; i++) {
-      const section = `.question[data-kind=practice][data-index="${i}"]`;
+      const section = `.question[data-kind=practice][data-index="${i}"]`;     // 見えているのは1問だけ
       await page.eval(`document.querySelector('${section} input[type=radio]').focus()`);
       await page.key('Space');
       await tabTo(`${section} .answer-button`);
       await page.key('Enter');
       await sleep(100);
+      if (i < total - 1) { await page.key('Tab'); await page.key('Enter'); await sleep(100); }     // 帯の「続ける」で次の設問へ
     }
-    const end = { sideways: await page.eval(SIDEWAYS), focused: await tabTo('.next-near .button') };
+    const end = { sideways: await page.eval(SIDEWAYS), focused: await tabTo('#sheet-go') };
     end.arrived = await enter();
     out.setEnd[width] = end;
   }

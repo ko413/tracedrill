@@ -323,6 +323,28 @@ def answer(page, section) -> None:
     expect(section.locator(".verdict").inner_text().strip(), "正解・不正解が表示されません")
 
 
+def solve_practice(page) -> None:
+    """練習形式を、設問ごとに「選ぶ → 解答する → 続ける」で最後まで進める。
+
+    1画面に見えている設問は1つだけ。最後の設問のあとの「続ける」は、次の問題へのリンクなので押さない。
+    """
+    sections = page.locator(".question[data-kind=practice]")
+    count = sections.count()
+    expect(count, "設問がありません")
+    for index in range(count):
+        section = sections.nth(index)
+        expect(page.locator(".question[data-kind=practice]:visible").count() == 1 and section.is_visible(),
+               f"設問{index + 1}のとき、見えている設問が1つではありません")
+        section.locator("input[type=radio]").first.check()
+        section.locator(".answer-button").click()
+        page.locator("#sheet-title").wait_for(state="visible")
+        expect(page.locator("#sheet-title").inner_text().strip(), "正解・不正解が表示されません")
+        if index < count - 1:
+            page.locator("#sheet-next").click()
+        else:
+            expect(page.locator("#sheet-go").is_visible(), "最後の設問のあとに「続ける」のリンクがありません")
+
+
 def kaomoji_faces() -> list:
     """kaomoji.js の FACES に書いてある顔文字。"""
     text = (ROOT / "site" / "static" / "kaomoji.js").read_text(encoding="utf-8")
@@ -334,11 +356,7 @@ def check_problem(ctx: Context) -> None:
     with ctx.item("ヒントを1つずつ開ける"):
         open_hints_in_order(ctx.open(ctx.pages["problem"]))
     with ctx.item("練習形式で選択肢を選んで解答できる（全設問）"):
-        page = ctx.open(ctx.pages["problem"])
-        sections = page.locator(".question[data-kind=practice]")
-        expect(sections.count(), "設問がありません")
-        for index in range(sections.count()):
-            answer(page, sections.nth(index))
+        solve_practice(ctx.open(ctx.pages["problem"]))
     if ctx.page:
         ctx.overflow("問題（練習・解答後）")
     with ctx.item("本番形式で選択肢を選んで解答できる"):
@@ -363,7 +381,7 @@ def load_checks(folder: Path = CHECKS) -> list:
     for path in sorted(folder.glob("[!_]*.py")):
         spec = importlib.util.spec_from_file_location(f"postdeploy_{path.stem}", path)
         module = importlib.util.module_from_spec(spec)
-        module.tool = SimpleNamespace(expect=expect)         # expect などを使えるように渡す
+        module.tool = SimpleNamespace(expect=expect, solve_practice=solve_practice)         # expect などを使えるように渡す
         spec.loader.exec_module(module)
         modules.append(module)
     return modules

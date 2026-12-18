@@ -19,7 +19,14 @@
 {% block main_attrs %} class="wide"{% endblock %}
 {% block content %}
 <article class="problem" id="problem" data-mode="practice" data-problem-id="{{ group.id }}/{{ number }}" data-topic="{{ algo.topic }}">
+{# 練習形式の上の帯（JavaScript が動くときだけ出る。サイト全体のメニューの代わり） #}
+<div class="lesson-bar" id="lesson-bar" hidden>
+  <a class="lesson-back" href="{{ url(algo.path) }}#{{ group.pace }}" aria-label="{{ algo.title }}の一覧へ戻る">‹</a>
+  <div class="lesson-meter" id="lesson-meter" role="progressbar" aria-label="進み具合" aria-valuemin="0" aria-valuemax="{{ questions | length }}" aria-valuenow="0"><span id="lesson-fill"></span></div>
+  <span class="lesson-count" id="lesson-count">設問 1/{{ questions | length }}</span>
+</div>
 <div class="review-bar" id="review-bar" hidden></div>
+<p class="lesson-level">{{ group.pace_name }}・{{ group.level_name }}</p>
 <h1>{{ heading }}</h1>
 <p class="meta"><span class="badge pace-{{ group.pace }}">{{ group.pace_name }}</span> レベル：{{ group.level_name }}　／　<a href="{{ url(algo.path) }}">このアルゴリズムの解説を読む</a></p>
 
@@ -45,6 +52,32 @@
 <p class="note line-tip">プログラムの行を押すと、印が付きます（もう一度押すと消えます）。今どこを追っているかの目印に使えます。</p>
 </div>
 <div class="col-questions">
+{% for q in questions %}
+<section class="question{% if not loop.first %} locked{% endif %}" data-kind="practice" data-index="{{ loop.index0 }}">
+  <h2>設問{{ loop.index }}</h2>
+  <p class="prompt">{{ q.prompt }}</p>
+  {# 内側の繰返しの番号と混ざらないよう、設問の番号を先に取っておく（name が同じ選択肢は1つだけ選べる） #}
+  {% set question_index = loop.index0 %}
+  <fieldset>
+    <legend>解答群</legend>
+    {% for choice in q.choices %}
+    <label><input type="radio" name="p{{ question_index }}-{{ q.key }}" value="{{ choice.label }}"> <b>{{ choice.label }}</b>　<span>{{ choice.text }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <div class="answer-bar"><button type="button" class="button answer-button" disabled>解答する</button></div>
+  <div class="result after-answer" id="result-{{ loop.index0 }}" aria-live="polite">
+    <p class="verdict"></p>
+    <p class="answer-line"><strong>正解：{{ q.answer_label }}　{{ q.answer }}</strong></p>
+    {% if q.outcomes %}{{ outcome_block(q.outcomes) }}{% endif %}
+    {# 空欄補充の結果の一覧は、上の開閉式にまとめたので、残りの解説だけを出す #}
+    {% set lines = q.outcomes.rest if q.outcomes else q.explain %}
+    {% if lines %}<ul>{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+    {% if loop.last %}{{ after_last() }}{% endif %}
+  </div>
+</section>
+{% endfor %}
+{# 選択肢の下の小さなリンク：ヒント・本番形式・解説。ヒントは開くと下に広がる #}
+<div class="lesson-links">
 <div class="hints">
   <details class="hint">
     <summary data-kaomoji="hint">ヒントを見る</summary>
@@ -62,32 +95,19 @@
     {% endif %}
   </details>
 </div>
-
-{% for q in questions %}
-<section class="question{% if not loop.first %} locked{% endif %}" data-kind="practice" data-index="{{ loop.index0 }}">
-  <h2>設問{{ loop.index }}</h2>
-  <p class="prompt">{{ q.prompt }}</p>
-  {# 内側の繰返しの番号と混ざらないよう、設問の番号を先に取っておく（name が同じ選択肢は1つだけ選べる） #}
-  {% set question_index = loop.index0 %}
-  <fieldset>
-    <legend>解答群</legend>
-    {% for choice in q.choices %}
-    <label><input type="radio" name="p{{ question_index }}-{{ q.key }}" value="{{ choice.label }}"> <b>{{ choice.label }}</b>　<span>{{ choice.text }}</span></label>
-    {% endfor %}
-  </fieldset>
-  <button type="button" class="button answer-button" disabled>解答する</button>
-  <div class="result after-answer" aria-live="polite">
-    <p class="verdict"></p>
-    <p><strong>正解：{{ q.answer_label }}　{{ q.answer }}</strong></p>
-    {% if q.outcomes %}{{ outcome_block(q.outcomes) }}{% endif %}
-    {# 空欄補充の結果の一覧は、上の開閉式にまとめたので、残りの解説だけを出す #}
-    {% set lines = q.outcomes.rest if q.outcomes else q.explain %}
-    {% if lines %}<ul>{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
-    {% if loop.last %}{{ after_last() }}{% endif %}
-  </div>
-</section>
-{% endfor %}
+{% if exam %}<button type="button" class="link-button" data-mode="exam">本番形式で解く</button>{% endif %}
+<a href="{{ url(algo.path) }}">この題材の解説</a>
 </div>
+</div>
+</div>
+
+{# 答えたあとに下から出る帯。見出しに焦点が移り、Tab の次が「続ける」。最後の設問では、次の問題へのリンクになる #}
+<div class="lesson-sheet" id="lesson-sheet" role="status" hidden>
+  <p class="sheet-title" id="sheet-title" tabindex="-1"></p>
+  <p class="sheet-answer" id="sheet-answer"></p>
+  <button type="button" class="button sheet-next" id="sheet-next">続ける</button>
+  <a class="button sheet-go" id="sheet-go" href="{% if next_path %}{{ url(next_path) }}{% else %}{{ url(end_path) }}{% endif %}" hidden>続ける</a>
+  <a class="sheet-explain" id="sheet-explain" href="#result-0">解説を見る</a>
 </div>
 </section>
 

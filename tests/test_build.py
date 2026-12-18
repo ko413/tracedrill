@@ -290,9 +290,10 @@ def test_daily_problems_are_short_beginner_standard_ones(site):
         assert item["source_html"].count("<tr") <= 9
 
 
-def test_hints_come_before_the_questions_and_do_not_reach_the_asked_step(site):
+def test_hints_sit_under_the_questions_and_do_not_reach_the_asked_step(site):
+    # 2026-12：1画面に設問1つの形にして、ヒントは選択肢の下の小さなリンクの行に移した（中身の確認は同じ）
     page = (site / "q/loop-sum-001/01/index.html").read_text(encoding="utf-8")
-    hints = page.split('class="hints"')[1].split('data-kind="practice"')[0]
+    hints = page.split('class="hints"')[1].split("この題材の解説")[0]
     assert "ヒント1：トレース表の枠を見る" in hints
     quiz = json.loads(re.search(r'id="quiz-data">(.*?)</script>', page, re.S).group(1))
     asked = [q["step"] for q in quiz["practice"] if q.get("step")]
@@ -359,7 +360,7 @@ def test_kaomoji_only_in_the_agreed_places(site):
     """顔文字：1ファイルにまとめ、決めた場所だけに出す。問題文・本番形式・会員ページには出さない。"""
     source = (ROOT / "site" / "static" / "kaomoji.js").read_text(encoding="utf-8")
     faces = re.findall(r"'([^']+)'", source[source.index("var FACES"):source.index("var WORDS")])
-    assert 8 <= len(set(faces)) <= 12
+    assert 8 <= len(set(faces)) <= 20       # 2026-12：不正解用を6個足したので、上限を12から20に（運営者の指示）
 
     # 顔文字そのものは kaomoji.js にしかない（HTML・ほかの JS・問題データには書かれていない）
     for path in list(site.rglob("*.html")) + list(site.rglob("*.json")) + list((site / "static").glob("*.js")):
@@ -625,10 +626,10 @@ def test_problem_page_is_ready_for_two_columns_step_trace_and_answer_time(site):
     algo = (site / "algo" / "loop-sum-001" / "index.html").read_text(encoding="utf-8")
     # 2列にするのは問題ページだけ（広い画面で、左にプログラム・右に設問）
     assert '<main id="main" class="wide">' in problem and '<main id="main">' in home and '<main id="main">' in algo
-    practice = problem[problem.index('id="mode-practice"'):problem.index("</section>\n\n", problem.index('id="mode-practice"'))]
+    practice = problem[problem.index('id="mode-practice"'):problem.index('<section class="review">')]
     assert practice.index('<div class="two-col">') < practice.index('<div class="col-program">') \
         < practice.index('<div class="program">') < practice.index('<div class="col-questions">') \
-        < practice.index('<div class="hints">') < practice.index('data-kind="practice"')
+        < practice.index('data-kind="practice"') < practice.index('<div class="hints">')
     assert problem.count('<div class="two-col">') == problem.count('<div class="col-program">') == problem.count('<div class="col-questions">')
     style = (ROOT / "site" / "static" / "style.css").read_text(encoding="utf-8")
     assert ".two-col, .col-program, .col-questions { display: contents; }" in style      # 狭い画面では今までどおり1列

@@ -593,6 +593,85 @@
     return button;
   }
 
+  // ---- 練習形式：1画面に設問1つ。答えると下から正誤の帯が出て、「続ける」で次へ ----
+  // 設問2以降は、文を消さずに hidden で隠しておく（検索のため）。
+  var bar = document.getElementById('lesson-bar');
+  var sheet = document.getElementById('lesson-sheet');
+  var sheetTitle = document.getElementById('sheet-title');
+  var sheetAnswer = document.getElementById('sheet-answer');
+  var sheetNext = document.getElementById('sheet-next');
+  var sheetGo = document.getElementById('sheet-go');
+  var sheetExplain = document.getElementById('sheet-explain');
+  var current = 0;
+  practice.forEach(function (section, index) {
+    if (index > 0) section.hidden = true;
+    var result = section.querySelector('.result');
+    if (result) result.removeAttribute('aria-live');       // 正誤は帯（role="status"）が伝える。結果の欄は読み上げさせない
+  });
+
+  function answeredCount() {
+    return practice.filter(function (s) { return s.classList.contains('answered'); }).length;
+  }
+
+  function updateBar() {
+    if (!bar) return;
+    bar.hidden = false;
+    document.getElementById('lesson-count').textContent = '設問 ' + (current + 1) + '/' + practice.length;
+    document.getElementById('lesson-fill').style.width = Math.round(100 * answeredCount() / practice.length) + '%';
+    document.getElementById('lesson-meter').setAttribute('aria-valuenow', String(answeredCount()));
+  }
+
+  function showSheet(section, index, ok) {
+    var question = quiz.practice[index];
+    var choice = section.querySelector('input[type="radio"][value="' + question.answer + '"]');
+    var text = choice ? choice.parentNode.querySelector('span').textContent : '';
+    sheet.className = 'lesson-sheet ' + (ok ? 'is-correct' : 'is-wrong');
+    sheet.hidden = false;
+    if (window.Kaomoji) window.Kaomoji.say(sheetTitle, ok ? 'correct' : 'lessonWrong');
+    else sheetTitle.textContent = ok ? '正解！' : 'おしい！';
+    sheetAnswer.textContent = '正解：' + question.answer + '　' + text;
+    var last = index === practice.length - 1;
+    sheetNext.hidden = last;
+    sheetGo.hidden = !last;
+    sheetExplain.setAttribute('href', '#result-' + index);
+    root.classList.add('sheet-open');
+    sheetTitle.focus({ preventScroll: true });             // Tab の次は「続ける」
+  }
+
+  function hideSheet() {
+    sheet.hidden = true;
+    root.classList.remove('sheet-open');
+  }
+
+  function showQuestion(index) {
+    current = index;
+    practice.forEach(function (section, i) {
+      section.hidden = i !== index;
+      if (i === index) section.classList.remove('locked');
+    });
+    applyFocus(quiz.practice[index], false);
+    updateBar();
+    markScrollable();
+  }
+
+  if (sheet) {
+    sheetNext.addEventListener('click', function () {
+      hideSheet();
+      showQuestion(current + 1);
+      var first = practice[current].querySelector('input[type="radio"]');
+      root.scrollIntoView({ block: 'start' });
+      if (first) first.focus({ preventScroll: true });
+    });
+    sheetExplain.addEventListener('click', function (event) {
+      var result = document.getElementById('result-' + current);
+      if (!result) return;
+      event.preventDefault();
+      result.setAttribute('tabindex', '-1');
+      result.scrollIntoView({ block: 'start' });
+      result.focus({ preventScroll: true });
+    });
+  }
+
   practice.forEach(function (section, index) {
     var q = quiz.practice[index];
     enableButton(section).addEventListener('click', function () {
@@ -608,11 +687,7 @@
         });
       }
 
-      var next = practice[index + 1];
-      if (next) {
-        next.classList.remove('locked');
-        applyFocus(quiz.practice[index + 1], false);
-      } else {
+      if (index === practice.length - 1) {
         root.classList.add('all-done');
         watches.practice.pause();
         timed.practice = true;
@@ -622,10 +697,12 @@
         finished(correct === practice.length,
           '「' + topic + '」の擬似言語トレース練習問題を解きました（' + practice.length + '問中' + correct + '問正解）');
       }
+      updateBar();
       markScrollable();
-      focusResult(section, !(reviewScope && !next));       // 要復習の案内へ画面を動かしたときは、そのままにする
+      if (sheet) showSheet(section, index, ok);
     });
   });
+  if (sheet) updateBar();
 
   chips.forEach(function (chip, index) {
     chip.addEventListener('click', function () { pressChip(index); });
@@ -652,6 +729,7 @@
   // ---- 形式の切替え ----
   function setMode(mode) {
     root.setAttribute('data-mode', mode);
+    document.body.classList.toggle('lesson', mode === 'practice');       // 練習形式は、サイト全体のメニューの代わりに上の帯を使う
     all('.mode-switch .chip', root).forEach(function (chip) {
       chip.setAttribute('aria-pressed', chip.getAttribute('data-mode') === mode ? 'true' : 'false');
     });
@@ -663,7 +741,7 @@
     } else {
       score.hidden = false;
       if (root.classList.contains('all-done')) pressChip(practice.length - 1);
-      else applyFocus(quiz.practice[practice.filter(function (s) { return s.classList.contains('answered'); }).length], false);
+      else applyFocus(quiz.practice[current], false);
     }
     // 見ている形式の時計だけを進める
     ['practice', 'exam'].forEach(function (name) {
@@ -673,7 +751,7 @@
     markScrollable();
   }
 
-  all('.mode-switch .chip', root).forEach(function (chip) {
+  all('.mode-switch .chip, .lesson-links [data-mode]', root).forEach(function (chip) {
     chip.addEventListener('click', function () { setMode(chip.getAttribute('data-mode')); });
   });
 

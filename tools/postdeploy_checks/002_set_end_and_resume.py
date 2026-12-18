@@ -32,12 +32,8 @@ def check(ctx):
 
     with ctx.item("セットの最後の問題から、次のセットへ進める"):
         page = ctx.open(f"/q/{first}/{count:02d}/")
-        sections = page.locator(".question[data-kind=practice]")
-        for index in range(sections.count()):
-            section = sections.nth(index)
-            section.locator("input[type=radio]").first.check()
-            section.locator(".answer-button").click()
-        link = page.locator("#mode-practice .next-near a")
+        tool.solve_practice(page)                      # 最後の設問のあと、下の帯の「続ける」が次への行き先
+        link = page.locator("#sheet-go")
         tool.expect(link.get_attribute("href").endswith(f"/q/{following}/01/"),
                     f"行き先が違います: {link.get_attribute('href')}")
         link.press("Enter")

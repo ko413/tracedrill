@@ -23,6 +23,13 @@ const FOCUS = `(() => {
     verdictOnScreen: !!v && v.top >= 0 && v.bottom <= innerHeight + 1 };
 })()`;
 
+// 練習形式：答えると下の帯の見出しに焦点が移る（role="status" の帯）。次の Tab は「続ける」
+const SHEET = `(() => {
+  const a = document.activeElement, v = a.getBoundingClientRect(), sheet = document.getElementById('lesson-sheet');
+  return { result: a.id === 'sheet-title' && !!sheet && sheet.getAttribute('role') === 'status',
+    verdict: a.textContent, verdictOnScreen: v.top >= 0 && v.bottom <= innerHeight + 1 };
+})()`;
+
 (async () => {
   const page = await launch(chrome);
   const out = { markers: {}, keyboard: {} };
@@ -48,7 +55,7 @@ const FOCUS = `(() => {
   }
 
   // キーボードだけで解く：選択肢を Space で選び、Tab で「解答する」へ移って Enter
-  const solve = async (section) => {
+  const solve = async (section, focus = FOCUS) => {
     await page.eval(`document.querySelector('${section} input[type=radio]').focus()`);
     await page.key('Space');
     let tabs = 0;
@@ -58,7 +65,7 @@ const FOCUS = `(() => {
     }
     await page.key('Enter');
     await sleep(100);
-    return { tabs, ...(await page.eval(FOCUS)) };
+    return { tabs, ...(await page.eval(focus)) };
   };
 
   await page.viewport(360, 640);
@@ -69,11 +76,9 @@ const FOCUS = `(() => {
     return Array.from(radios).filter((r) => r.checked).map((r) => r.value);
   })()`);
   await open('/q/loop-sum-001/01/');
-  out.keyboard.practice = await solve('.question[data-kind=practice]');
+  out.keyboard.practice = await solve('.question[data-kind=practice]', SHEET);
   await page.key('Tab');
-  out.keyboard.practice.nextInsideResultOrLater = await page.eval(
-    `!!(document.querySelector('.question[data-kind=practice] .result').compareDocumentPosition(document.activeElement)
-        & (Node.DOCUMENT_POSITION_CONTAINED_BY | Node.DOCUMENT_POSITION_FOLLOWING))`);
+  out.keyboard.practice.nextIsContinue = await page.eval(`document.activeElement.id === 'sheet-next'`);
   await open('/q/loop-sum-001/01/#exam');
   out.keyboard.exam = await solve('.question[data-kind=exam]');
   await open('/');
