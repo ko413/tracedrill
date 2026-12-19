@@ -3,7 +3,7 @@
  "template_id": "matrix-rowsum-001",
  "seed": 22,
  "call": "rowSum({{2, 3, 5}, {1, 2, 6}, {9, 5, 9}})",
- "source": "○整数型の配列: rowSum(整数型の二次元配列: m)\n  整数型の配列: out ← {}\n  整数型: r, c, sum\n  for (r を 1 から mの行数 まで 1 ずつ増やす)\n    sum ← 0\n    for (c を 1 から mの列数 まで 1 ずつ増やす)\n      sum ← sum ＋ m[r, c]\n    endfor\n    outの末尾に sum を追加する\n  endfor\n  return out",
+ "source": "○整数型の配列: rowSum(整数型の二次元配列: m)\n  整数型の配列: out ← {}\n  整数型: r, c, sum\n  for (r を 1 から mの行数 まで 1 ずつ増やす)\n    sum ← 0\n    for (c を 1 から mの列数 まで 1 ずつ増やす)\n      sum ← sum ＋ m[r, c]\n    endfor\n    outの末尾 に sum を追加する\n  endfor\n  return out",
  "trace": {
   "names": [
    "m",

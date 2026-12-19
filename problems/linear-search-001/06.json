@@ -16,7 +16,7 @@
     "choices": [
      {
       "label": "ア",
-      "text": "data[i] < target"
+      "text": "data[i] ＜ target"
      },
      {
       "label": "イ",
@@ -35,7 +35,7 @@
     "answer_label": "イ",
     "explain": [
      "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。",
-     "「data[i] < target」→ 戻り値は 3",
+     "「data[i] ＜ target」→ 戻り値は 3",
      "「data[i] ≠ target」→ 戻り値は 8（正解）",
      "「data[i] ＝ target」→ 戻り値は 1",
      "「data[i ＋ 1] ≠ target」→ 戻り値は 7"
@@ -137,7 +137,7 @@
    {
     "label": "イ",
     "texts": [
-     "data[i] < target"
+     "data[i] ＜ target"
     ]
    },
    {
@@ -161,7 +161,7 @@
    {
     "label": "カ",
     "texts": [
-     "data[i] > target"
+     "data[i] ＞ target"
     ]
    },
    {
@@ -176,11 +176,11 @@
   "explain": [
    "それぞれの選択肢を空欄に入れて，実際に動かした結果は次のとおりです。",
    "「data[i] ＝ target」→ 戻り値は 1",
-   "「data[i] < target」→ 戻り値は 3",
+   "「data[i] ＜ target」→ 戻り値は 3",
    "「data[i] ≠ i」→ 戻り値は 0",
    "「data[1] ≠ target」→ 戻り値は 0",
    "「data[i ＋ 1] ≠ target」→ 戻り値は 7",
-   "「data[i] > target」→ 戻り値は 1",
+   "「data[i] ＞ target」→ 戻り値は 1",
    "「data[i] ≠ target」→ 戻り値は 8（正解）"
   ],
   "source": "○整数型: find(整数型の配列: data, 整数型: target)\n  整数型: i ← 1\n  while (i ≦ dataの要素数 and ［　ａ　］)\n    i ← i ＋ 1\n  endwhile\n  if (i ≦ dataの要素数)\n    return i\n  endif\n  return 0",

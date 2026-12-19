@@ -5,10 +5,10 @@
  "seed": 13,
  "description": "関数 rowSum は、二次元配列 m の行ごとの合計を求め、その並びを配列で返す。m[r, c] は r 行目の c 列目の要素を表す。配列の要素番号は 1 から始まる。",
  "call": "rowSum({{3, 8, 9}, {2, 8, 8}})",
- "source": "○整数型の配列: rowSum(整数型の二次元配列: m)\n  整数型の配列: out ← {}\n  整数型: r, c, sum\n  for (r を 1 から mの行数 まで 1 ずつ増やす)\n    sum ← 0\n    for (c を 1 から mの列数 まで 1 ずつ増やす)\n      sum ← sum ＋ m[r, c]\n    endfor\n    outの末尾に sum を追加する\n  endfor\n  return out",
+ "source": "○整数型の配列: rowSum(整数型の二次元配列: m)\n  整数型の配列: out ← {}\n  整数型: r, c, sum\n  for (r を 1 から mの行数 まで 1 ずつ増やす)\n    sum ← 0\n    for (c を 1 から mの列数 まで 1 ずつ増やす)\n      sum ← sum ＋ m[r, c]\n    endfor\n    outの末尾 に sum を追加する\n  endfor\n  return out",
  "explanation": "外側の繰返しが行、内側の繰返しが列を進めます。行が変わるたびに sum を 0 に戻すので、行ごとの合計が求まります。\n戻り値は {20, 18} です。",
  "practice": {
-  "source": "○整数型の配列: rowSum(整数型の二次元配列: m)\n  整数型の配列: out ← {}\n  整数型: r, c, sum\n  for (r を 1 から mの行数 まで 1 ずつ増やす)\n    sum ← 0\n    for (c を 1 から mの列数 まで 1 ずつ増やす)\n      sum ← sum ＋ ［　ａ　］\n    endfor\n    outの末尾に sum を追加する\n  endfor\n  return out",
+  "source": "○整数型の配列: rowSum(整数型の二次元配列: m)\n  整数型の配列: out ← {}\n  整数型: r, c, sum\n  for (r を 1 から mの行数 まで 1 ずつ増やす)\n    sum ← 0\n    for (c を 1 から mの列数 まで 1 ずつ増やす)\n      sum ← sum ＋ ［　ａ　］\n    endfor\n    outの末尾 に sum を追加する\n  endfor\n  return out",
   "questions": [
    {
     "type": "fill_blank",
@@ -143,7 +143,7 @@
    "「m[1, c]」→ 戻り値は {20, 20}",
    "「m[c, r]」→ 途中で止まる（配列の範囲外です（要素番号 3、要素数 2））"
   ],
-  "source": "○整数型の配列: rowSum(整数型の二次元配列: m)\n  整数型の配列: out ← {}\n  整数型: r, c, sum\n  for (r を 1 から mの行数 まで 1 ずつ増やす)\n    sum ← 0\n    for (c を 1 から mの列数 まで 1 ずつ増やす)\n      sum ← sum ＋ ［　ａ　］\n    endfor\n    outの末尾に sum を追加する\n  endfor\n  return out",
+  "source": "○整数型の配列: rowSum(整数型の二次元配列: m)\n  整数型の配列: out ← {}\n  整数型: r, c, sum\n  for (r を 1 から mの行数 まで 1 ずつ増やす)\n    sum ← 0\n    for (c を 1 から mの列数 まで 1 ずつ増やす)\n      sum ← sum ＋ ［　ａ　］\n    endfor\n    outの末尾 に sum を追加する\n  endfor\n  return out",
   "markers": {},
   "focus": {
    "line": 7,

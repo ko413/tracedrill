@@ -16,7 +16,7 @@
     "choices": [
      {
       "label": "ア",
-      "text": "data[i] > target"
+      "text": "data[i] ＞ target"
      },
      {
       "label": "イ",
@@ -35,7 +35,7 @@
     "answer_label": "ウ",
     "explain": [
      "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。",
-     "「data[i] > target」→ 戻り値は 1",
+     "「data[i] ＞ target」→ 戻り値は 1",
      "「data[i] ＝ target」→ 戻り値は 1",
      "「data[i] ≠ target」→ 戻り値は 7（正解）",
      "「data[i] ≠ i」→ 戻り値は 0"

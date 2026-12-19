@@ -18,19 +18,19 @@ source: |
     整数型: j ← 1
     while (i ≦ aの要素数 and j ≦ bの要素数)   // @loop
       if (a[i] ≦ b[j])
-        cの末尾に a[i] を追加する   // @takeA
+        cの末尾 に a[i] を追加する   // @takeA
         i ← i ＋ 1
       else
-        cの末尾に b[j] を追加する   // @takeB
+        cの末尾 に b[j] を追加する   // @takeB
         j ← j ＋ 1   // @incJ
       endif
     endwhile
     while (i ≦ aの要素数)
-      cの末尾に a[i] を追加する   // @restA
+      cの末尾 に a[i] を追加する   // @restA
       i ← i ＋ 1
     endwhile
     while (j ≦ bの要素数)
-      cの末尾に b[j] を追加する   // @restB
+      cの末尾 に b[j] を追加する   // @restB
       j ← j ＋ 1
     endwhile
     return c

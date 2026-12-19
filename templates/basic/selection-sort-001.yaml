@@ -17,7 +17,7 @@ source: |
     for (i を 1 から dataの要素数 － 1 まで 1 ずつ増やす)
       min ← i
       for (j を i ＋ 1 から dataの要素数 まで 1 ずつ増やす)
-        if (data[j] < data[min])
+        if (data[j] ＜ data[min])
           min ← j   // @upd
         endif
       endfor
@@ -37,13 +37,13 @@ questions:
   - {type: var_at_line, line: swap, var: data, pass: random}
   - {type: exec_count, line: upd}
   - type: fill_blank
-    blank: "data[j] < data[min]"
+    blank: "data[j] ＜ data[min]"
     distractors:
-      - "data[j] > data[min]"
-      - "data[j] < data[i]"
-      - "data[j] < min"
-      - "j < data[min]"
-      - "data[i] < data[min]"
+      - "data[j] ＞ data[min]"
+      - "data[j] ＜ data[i]"
+      - "data[j] ＜ min"
+      - "j ＜ data[min]"
+      - "data[i] ＜ data[min]"
 
 explanation: |
   外側の繰返しの i 回目で、i 番目以降の最小の要素を探し、i 番目と入れ替えます。

@@ -3,7 +3,7 @@
  "template_id": "substring-search-001",
  "seed": 35,
  "call": "find({\"a\", \"b\", \"b\", \"a\", \"b\", \"a\"}, {\"b\", \"a\"})",
- "source": "○整数型: find(文字型の配列: text, 文字型の配列: pat)\n  整数型: i, j\n  for (i を 1 から textの要素数 － patの要素数 ＋ 1 まで 1 ずつ増やす)\n    j ← 1\n    while (j ≦ patの要素数 and text[i ＋ j － 1] ＝ pat[j])\n      j ← j ＋ 1\n    endwhile\n    if (j > patの要素数)\n      return i\n    endif\n  endfor\n  return 0",
+ "source": "○整数型: find(文字型の配列: text, 文字型の配列: pat)\n  整数型: i, j\n  for (i を 1 から textの要素数 － patの要素数 ＋ 1 まで 1 ずつ増やす)\n    j ← 1\n    while (j ≦ patの要素数 and text[i ＋ j － 1] ＝ pat[j])\n      j ← j ＋ 1\n    endwhile\n    if (j ＞ patの要素数)\n      return i\n    endif\n  endfor\n  return 0",
  "trace": {
   "names": [
    "text",

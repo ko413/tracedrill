@@ -5,10 +5,10 @@
  "seed": 3,
  "description": "関数 moveMin は、配列 data の中で最も小さい要素を探し、先頭の要素と入れ替えて返す。選択ソートの最初の1巡に当たる処理である。配列の要素番号は 1 から始まる。",
  "call": "moveMin({9, 7, 3, 6, 4})",
- "source": "○整数型の配列: moveMin(整数型の配列: data)\n  整数型: j, min, tmp\n  min ← 1\n  for (j を 2 から dataの要素数 まで 1 ずつ増やす)\n    if (data[j] < data[min])\n      min ← j\n    endif\n  endfor\n  tmp ← data[1]\n  data[1] ← data[min]\n  data[min] ← tmp\n  return data",
+ "source": "○整数型の配列: moveMin(整数型の配列: data)\n  整数型: j, min, tmp\n  min ← 1\n  for (j を 2 から dataの要素数 まで 1 ずつ増やす)\n    if (data[j] ＜ data[min])\n      min ← j\n    endif\n  endfor\n  tmp ← data[1]\n  data[1] ← data[min]\n  data[min] ← tmp\n  return data",
  "explanation": "min は「これまでに見た中で最小の要素の位置」です。最後まで見たあと、その要素を先頭と入れ替えます。\nこれを残りの部分に繰り返すと、選択ソートになります。",
  "practice": {
-  "source": "○整数型の配列: moveMin(整数型の配列: data)\n  整数型: j, min, tmp\n  min ← 1\n  for (j を 2 から dataの要素数 まで 1 ずつ増やす)\n    if (data[j] < data[min])\n      min ← j\n    endif\n  endfor\n  tmp ← data[1]\n  data[1] ← data[min]\n  data[min] ← tmp\n  return data",
+  "source": "○整数型の配列: moveMin(整数型の配列: data)\n  整数型: j, min, tmp\n  min ← 1\n  for (j を 2 から dataの要素数 まで 1 ずつ増やす)\n    if (data[j] ＜ data[min])\n      min ← j\n    endif\n  endfor\n  tmp ← data[1]\n  data[1] ← data[min]\n  data[min] ← tmp\n  return data",
   "questions": [
    {
     "type": "var_at_line",
@@ -169,7 +169,7 @@
    "戻り値になる data は、{9, 7, 3, 6, 4} → {3, 7, 3, 6, 4} → {3, 7, 9, 6, 4} と変わります。",
    "12行目で返す時点の値 {3, 7, 9, 6, 4} が答えです。"
   ],
-  "source": "○整数型の配列: moveMin(整数型の配列: data)\n  整数型: j, min, tmp\n  min ← 1\n  for (j を 2 から dataの要素数 まで 1 ずつ増やす)\n    if (data[j] < data[min])\n      min ← j\n    endif\n  endfor\n  tmp ← data[1]\n  data[1] ← data[min]\n  data[min] ← tmp\n  return data",
+  "source": "○整数型の配列: moveMin(整数型の配列: data)\n  整数型: j, min, tmp\n  min ← 1\n  for (j を 2 から dataの要素数 まで 1 ずつ増やす)\n    if (data[j] ＜ data[min])\n      min ← j\n    endif\n  endfor\n  tmp ← data[1]\n  data[1] ← data[min]\n  data[min] ← tmp\n  return data",
   "markers": {},
   "focus": {
    "line": 12,

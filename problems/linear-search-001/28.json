@@ -28,7 +28,7 @@
      },
      {
       "label": "エ",
-      "text": "data[i] < target"
+      "text": "data[i] ＜ target"
      }
     ],
     "answer": "data[i] ≠ target",
@@ -38,7 +38,7 @@
      "「data[i] ≠ target」→ 戻り値は 8（正解）",
      "「data[i] ＝ target」→ 戻り値は 1",
      "「data[i ＋ 1] ≠ target」→ 戻り値は 7",
-     "「data[i] < target」→ 戻り値は 1"
+     "「data[i] ＜ target」→ 戻り値は 1"
     ],
     "focus": {
      "line": 3,

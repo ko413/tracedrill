@@ -5,7 +5,7 @@
  "seed": 0,
  "description": "関数 maxIndex は、配列 data の中で最も大きい要素の要素番号を返す。配列の要素番号は 1 から始まる。",
  "call": "maxIndex({11, 12, 18, 7, 13})",
- "source": "○整数型: maxIndex(整数型の配列: data)\n  整数型: pos ← 1\n  整数型: i\n  for (i を 2 から dataの要素数 まで 1 ずつ増やす)\n    if (data[i] > data[pos])\n      pos ← i\n    endif\n  endfor\n  return pos",
+ "source": "○整数型: maxIndex(整数型の配列: data)\n  整数型: pos ← 1\n  整数型: i\n  for (i を 2 から dataの要素数 まで 1 ずつ増やす)\n    if (data[i] ＞ data[pos])\n      pos ← i\n    endif\n  endfor\n  return pos",
  "explanation": "pos は「これまでに見た中で最大の要素の位置」です。\nそれより大きい要素が見つかるたびに pos を書き換えるので、最後の pos は 3 になります。",
  "practice": {
   "source": "○整数型: maxIndex(整数型の配列: data)\n  整数型: pos ← 1\n  整数型: i\n  for (i を 2 から dataの要素数 まで 1 ずつ増やす)\n    if (［　ａ　］)\n      pos ← i\n    endif\n  endfor\n  return pos",
@@ -16,29 +16,29 @@
     "choices": [
      {
       "label": "ア",
-      "text": "i > pos"
+      "text": "i ＞ pos"
      },
      {
       "label": "イ",
-      "text": "data[i] < data[pos]"
+      "text": "data[i] ＜ data[pos]"
      },
      {
       "label": "ウ",
-      "text": "i > data[pos]"
+      "text": "i ＞ data[pos]"
      },
      {
       "label": "エ",
-      "text": "data[i] > data[pos]"
+      "text": "data[i] ＞ data[pos]"
      }
     ],
-    "answer": "data[i] > data[pos]",
+    "answer": "data[i] ＞ data[pos]",
     "answer_label": "エ",
     "explain": [
      "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。",
-     "「i > pos」→ 戻り値は 5",
-     "「data[i] < data[pos]」→ 戻り値は 4",
-     "「i > data[pos]」→ 戻り値は 1",
-     "「data[i] > data[pos]」→ 戻り値は 3（正解）"
+     "「i ＞ pos」→ 戻り値は 5",
+     "「data[i] ＜ data[pos]」→ 戻り値は 4",
+     "「i ＞ data[pos]」→ 戻り値は 1",
+     "「data[i] ＞ data[pos]」→ 戻り値は 3（正解）"
     ],
     "focus": {
      "line": 5,
@@ -133,72 +133,72 @@
    {
     "label": "ア",
     "texts": [
-     "i > data[pos]",
+     "i ＞ data[pos]",
      "pos ← data[i]"
     ]
    },
    {
     "label": "イ",
     "texts": [
-     "i > data[pos]",
+     "i ＞ data[pos]",
      "pos ← pos ＋ 1"
     ]
    },
    {
     "label": "ウ",
     "texts": [
-     "i > data[pos]",
+     "i ＞ data[pos]",
      "pos ← i"
     ]
    },
    {
     "label": "エ",
     "texts": [
-     "data[i] > data[pos]",
+     "data[i] ＞ data[pos]",
      "pos ← data[i]"
     ]
    },
    {
     "label": "オ",
     "texts": [
-     "data[i] > data[pos]",
+     "data[i] ＞ data[pos]",
      "pos ← i"
     ]
    },
    {
     "label": "カ",
     "texts": [
-     "i > pos",
+     "i ＞ pos",
      "pos ← data[i]"
     ]
    },
    {
     "label": "キ",
     "texts": [
-     "i > pos",
+     "i ＞ pos",
      "pos ← pos ＋ 1"
     ]
    },
    {
     "label": "ク",
     "texts": [
-     "i > pos",
+     "i ＞ pos",
      "pos ← i"
     ]
    }
   ],
   "answer_label": "オ",
-  "answer_text": "ａ data[i] > data[pos]，ｂ pos ← i",
+  "answer_text": "ａ data[i] ＞ data[pos]，ｂ pos ← i",
   "explain": [
    "それぞれの選択肢を空欄に入れて，実際に動かした結果は次のとおりです。",
-   "ａ「i > data[pos]」，ｂ「pos ← data[i]」→ 戻り値は 1",
-   "ａ「i > data[pos]」，ｂ「pos ← pos ＋ 1」→ 戻り値は 1",
-   "ａ「i > data[pos]」，ｂ「pos ← i」→ 戻り値は 1",
-   "ａ「data[i] > data[pos]」，ｂ「pos ← data[i]」→ 途中で止まる（配列の範囲外です（要素番号 12、要素数 5））",
-   "ａ「data[i] > data[pos]」，ｂ「pos ← i」→ 戻り値は 3（正解）",
-   "ａ「i > pos」，ｂ「pos ← data[i]」→ 戻り値は 12",
-   "ａ「i > pos」，ｂ「pos ← pos ＋ 1」→ 戻り値は 5",
-   "ａ「i > pos」，ｂ「pos ← i」→ 戻り値は 5"
+   "ａ「i ＞ data[pos]」，ｂ「pos ← data[i]」→ 戻り値は 1",
+   "ａ「i ＞ data[pos]」，ｂ「pos ← pos ＋ 1」→ 戻り値は 1",
+   "ａ「i ＞ data[pos]」，ｂ「pos ← i」→ 戻り値は 1",
+   "ａ「data[i] ＞ data[pos]」，ｂ「pos ← data[i]」→ 途中で止まる（配列の範囲外です（要素番号 12、要素数 5））",
+   "ａ「data[i] ＞ data[pos]」，ｂ「pos ← i」→ 戻り値は 3（正解）",
+   "ａ「i ＞ pos」，ｂ「pos ← data[i]」→ 戻り値は 12",
+   "ａ「i ＞ pos」，ｂ「pos ← pos ＋ 1」→ 戻り値は 5",
+   "ａ「i ＞ pos」，ｂ「pos ← i」→ 戻り値は 5"
   ],
   "source": "○整数型: maxIndex(整数型の配列: data)\n  整数型: pos ← 1\n  整数型: i\n  for (i を 2 から dataの要素数 まで 1 ずつ増やす)\n    if (［　ａ　］)\n      ［　ｂ　］\n    endif\n  endfor\n  return pos",
   "markers": {},

@@ -16,7 +16,7 @@
     "choices": [
      {
       "label": "ア",
-      "text": "data[i] < target"
+      "text": "data[i] ＜ target"
      },
      {
       "label": "イ",
@@ -24,7 +24,7 @@
      },
      {
       "label": "ウ",
-      "text": "data[i] > target"
+      "text": "data[i] ＞ target"
      },
      {
       "label": "エ",
@@ -35,9 +35,9 @@
     "answer_label": "イ",
     "explain": [
      "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。",
-     "「data[i] < target」→ 戻り値は 3",
+     "「data[i] ＜ target」→ 戻り値は 3",
      "「data[i] ≠ target」→ 戻り値は 4（正解）",
-     "「data[i] > target」→ 戻り値は 1",
+     "「data[i] ＞ target」→ 戻り値は 1",
      "「data[1] ≠ target」→ 戻り値は 0"
     ],
     "focus": {

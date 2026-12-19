@@ -24,7 +24,7 @@
      },
      {
       "label": "ウ",
-      "text": "data[i] > target"
+      "text": "data[i] ＞ target"
      },
      {
       "label": "エ",
@@ -37,7 +37,7 @@
      "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。",
      "「data[1] ≠ target」→ 戻り値は 0",
      "「data[i] ≠ target」→ 戻り値は 7（正解）",
-     "「data[i] > target」→ 戻り値は 2",
+     "「data[i] ＞ target」→ 戻り値は 2",
      "「data[i] ＝ target」→ 戻り値は 1"
     ],
     "focus": {

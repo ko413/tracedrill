@@ -35,8 +35,8 @@ questions:
     blank: "data[i] ≠ target"
     distractors:
       - "data[i] ＝ target"
-      - "data[i] < target"
-      - "data[i] > target"
+      - "data[i] ＜ target"
+      - "data[i] ＞ target"
       - "data[i ＋ 1] ≠ target"
       - "data[i] ≠ i"
       - "data[1] ≠ target"

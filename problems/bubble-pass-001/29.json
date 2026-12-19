@@ -5,7 +5,7 @@
  "seed": 28,
  "description": "関数 onePass は、配列 data の隣り合う要素を先頭から順に比べ、左が大きければ入れ替える。配列の要素番号は 1 から始まる。",
  "call": "onePass({6, 4, 2, 9})",
- "source": "○整数型の配列: onePass(整数型の配列: data)\n  整数型: j, tmp\n  for (j を 1 から dataの要素数 － 1 まで 1 ずつ増やす)\n    if (data[j] > data[j ＋ 1])\n      tmp ← data[j]\n      data[j] ← data[j ＋ 1]\n      data[j ＋ 1] ← tmp\n    endif\n  endfor\n  return data",
+ "source": "○整数型の配列: onePass(整数型の配列: data)\n  整数型: j, tmp\n  for (j を 1 から dataの要素数 － 1 まで 1 ずつ増やす)\n    if (data[j] ＞ data[j ＋ 1])\n      tmp ← data[j]\n      data[j] ← data[j ＋ 1]\n      data[j ＋ 1] ← tmp\n    endif\n  endfor\n  return data",
  "explanation": "1巡すると、最も大きい要素が末尾まで運ばれます。\nそれ以外の要素は、途中で入れ替わった分だけ動きます。",
  "practice": {
   "source": "○整数型の配列: onePass(整数型の配列: data)\n  整数型: j, tmp\n  for (j を 1 から dataの要素数 － 1 まで 1 ずつ増やす)\n    if (［　ａ　］)\n      tmp ← data[j]\n      data[j] ← data[j ＋ 1]\n      data[j ＋ 1] ← tmp\n    endif\n  endfor\n  return data",
@@ -16,29 +16,29 @@
     "choices": [
      {
       "label": "ア",
-      "text": "j > data[j ＋ 1]"
+      "text": "j ＞ data[j ＋ 1]"
      },
      {
       "label": "イ",
-      "text": "data[j] > data[1]"
+      "text": "data[j] ＞ data[1]"
      },
      {
       "label": "ウ",
-      "text": "data[j] > data[j ＋ 1]"
+      "text": "data[j] ＞ data[j ＋ 1]"
      },
      {
       "label": "エ",
-      "text": "data[j] > data[j － 1]"
+      "text": "data[j] ＞ data[j － 1]"
      }
     ],
-    "answer": "data[j] > data[j ＋ 1]",
+    "answer": "data[j] ＞ data[j ＋ 1]",
     "answer_label": "ウ",
     "explain": [
      "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。",
-     "「j > data[j ＋ 1]」→ 戻り値は {6, 4, 2, 9}",
-     "「data[j] > data[1]」→ 戻り値は {6, 4, 2, 9}",
-     "「data[j] > data[j ＋ 1]」→ 戻り値は {4, 2, 6, 9}（正解）",
-     "「data[j] > data[j － 1]」→ 途中で止まる（配列の範囲外です（要素番号 0、要素数 4））"
+     "「j ＞ data[j ＋ 1]」→ 戻り値は {6, 4, 2, 9}",
+     "「data[j] ＞ data[1]」→ 戻り値は {6, 4, 2, 9}",
+     "「data[j] ＞ data[j ＋ 1]」→ 戻り値は {4, 2, 6, 9}（正解）",
+     "「data[j] ＞ data[j － 1]」→ 途中で止まる（配列の範囲外です（要素番号 0、要素数 4））"
     ],
     "focus": {
      "line": 4,
@@ -177,7 +177,7 @@
    "戻り値になる data は、{6, 4, 2, 9} → {4, 4, 2, 9} → {4, 6, 2, 9} → {4, 2, 2, 9} → {4, 2, 6, 9} と変わります。",
    "10行目で返す時点の値 {4, 2, 6, 9} が答えです。"
   ],
-  "source": "○整数型の配列: onePass(整数型の配列: data)\n  整数型: j, tmp\n  for (j を 1 から dataの要素数 － 1 まで 1 ずつ増やす)\n    if (data[j] > data[j ＋ 1])\n      tmp ← data[j]\n      data[j] ← data[j ＋ 1]\n      data[j ＋ 1] ← tmp\n    endif\n  endfor\n  return data",
+  "source": "○整数型の配列: onePass(整数型の配列: data)\n  整数型: j, tmp\n  for (j を 1 から dataの要素数 － 1 まで 1 ずつ増やす)\n    if (data[j] ＞ data[j ＋ 1])\n      tmp ← data[j]\n      data[j] ← data[j ＋ 1]\n      data[j ＋ 1] ← tmp\n    endif\n  endfor\n  return data",
   "markers": {},
   "focus": {
    "line": 10,

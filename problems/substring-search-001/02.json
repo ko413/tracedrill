@@ -5,10 +5,10 @@
  "seed": 2,
  "description": "関数 find は、文字の配列 text の中で、文字の配列 pat と同じ並びが最初に現れる位置（先頭の要素番号）を返す。現れなければ 0 を返す。配列の要素番号は 1 から始まる。",
  "call": "find({\"a\", \"a\", \"a\", \"b\", \"a\", \"b\"}, {\"a\", \"b\"})",
- "source": "○整数型: find(文字型の配列: text, 文字型の配列: pat)\n  整数型: i, j\n  for (i を 1 から textの要素数 － patの要素数 ＋ 1 まで 1 ずつ増やす)\n    j ← 1\n    while (j ≦ patの要素数 and text[i ＋ j － 1] ＝ pat[j])\n      j ← j ＋ 1\n    endwhile\n    if (j > patの要素数)\n      return i\n    endif\n  endfor\n  return 0",
+ "source": "○整数型: find(文字型の配列: text, 文字型の配列: pat)\n  整数型: i, j\n  for (i を 1 から textの要素数 － patの要素数 ＋ 1 まで 1 ずつ増やす)\n    j ← 1\n    while (j ≦ patの要素数 and text[i ＋ j － 1] ＝ pat[j])\n      j ← j ＋ 1\n    endwhile\n    if (j ＞ patの要素数)\n      return i\n    endif\n  endfor\n  return 0",
  "explanation": "i は text の中の「照合を始める位置」、j は pat の何文字目まで一致したかを表します。\n1文字でも違えば while を抜け、i を 1 つ進めて pat の先頭から比べ直します。j が pat の要素数を超えたら、全部一致したということです。戻り値は 3 です。",
  "practice": {
-  "source": "○整数型: find(文字型の配列: text, 文字型の配列: pat)\n  整数型: i, j\n  for (i を 1 から textの要素数 － patの要素数 ＋ 1 まで 1 ずつ増やす)\n    j ← 1\n    while (j ≦ patの要素数 and text[i ＋ j － 1] ＝ pat[j])\n      j ← j ＋ 1\n    endwhile\n    if (j > patの要素数)\n      return i\n    endif\n  endfor\n  return 0",
+  "source": "○整数型: find(文字型の配列: text, 文字型の配列: pat)\n  整数型: i, j\n  for (i を 1 から textの要素数 － patの要素数 ＋ 1 まで 1 ずつ増やす)\n    j ← 1\n    while (j ≦ patの要素数 and text[i ＋ j － 1] ＝ pat[j])\n      j ← j ＋ 1\n    endwhile\n    if (j ＞ patの要素数)\n      return i\n    endif\n  endfor\n  return 0",
   "questions": [
    {
     "type": "exec_count",
@@ -175,7 +175,7 @@
    "戻り値になる i は、1 → 2 → 3 と変わります。",
    "9行目で返す時点の値 3 が答えです。"
   ],
-  "source": "○整数型: find(文字型の配列: text, 文字型の配列: pat)\n  整数型: i, j\n  for (i を 1 から textの要素数 － patの要素数 ＋ 1 まで 1 ずつ増やす)\n    j ← 1\n    while (j ≦ patの要素数 and text[i ＋ j － 1] ＝ pat[j])\n      j ← j ＋ 1\n    endwhile\n    if (j > patの要素数)\n      return i\n    endif\n  endfor\n  return 0",
+  "source": "○整数型: find(文字型の配列: text, 文字型の配列: pat)\n  整数型: i, j\n  for (i を 1 から textの要素数 － patの要素数 ＋ 1 まで 1 ずつ増やす)\n    j ← 1\n    while (j ≦ patの要素数 and text[i ＋ j － 1] ＝ pat[j])\n      j ← j ＋ 1\n    endwhile\n    if (j ＞ patの要素数)\n      return i\n    endif\n  endfor\n  return 0",
   "markers": {
    "5": "α"
   },

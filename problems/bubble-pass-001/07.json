@@ -5,7 +5,7 @@
  "seed": 5,
  "description": "関数 onePass は、配列 data の隣り合う要素を先頭から順に比べ、左が大きければ入れ替える。配列の要素番号は 1 から始まる。",
  "call": "onePass({3, 2, 7, 5})",
- "source": "○整数型の配列: onePass(整数型の配列: data)\n  整数型: j, tmp\n  for (j を 1 から dataの要素数 － 1 まで 1 ずつ増やす)\n    if (data[j] > data[j ＋ 1])\n      tmp ← data[j]\n      data[j] ← data[j ＋ 1]\n      data[j ＋ 1] ← tmp\n    endif\n  endfor\n  return data",
+ "source": "○整数型の配列: onePass(整数型の配列: data)\n  整数型: j, tmp\n  for (j を 1 から dataの要素数 － 1 まで 1 ずつ増やす)\n    if (data[j] ＞ data[j ＋ 1])\n      tmp ← data[j]\n      data[j] ← data[j ＋ 1]\n      data[j ＋ 1] ← tmp\n    endif\n  endfor\n  return data",
  "explanation": "1巡すると、最も大きい要素が末尾まで運ばれます。\nそれ以外の要素は、途中で入れ替わった分だけ動きます。",
  "practice": {
   "source": "○整数型の配列: onePass(整数型の配列: data)\n  整数型: j, tmp\n  for (j を 1 から dataの要素数 － 1 まで 1 ずつ増やす)\n    if (［　ａ　］)\n      tmp ← data[j]\n      data[j] ← data[j ＋ 1]\n      data[j ＋ 1] ← tmp\n    endif\n  endfor\n  return data",
@@ -16,7 +16,7 @@
     "choices": [
      {
       "label": "ア",
-      "text": "data[j ＋ 1] > data[j]"
+      "text": "data[j ＋ 1] ＞ data[j]"
      },
      {
       "label": "イ",
@@ -24,21 +24,21 @@
      },
      {
       "label": "ウ",
-      "text": "data[j] < data[j ＋ 1]"
+      "text": "data[j] ＜ data[j ＋ 1]"
      },
      {
       "label": "エ",
-      "text": "data[j] > data[j ＋ 1]"
+      "text": "data[j] ＞ data[j ＋ 1]"
      }
     ],
-    "answer": "data[j] > data[j ＋ 1]",
+    "answer": "data[j] ＞ data[j ＋ 1]",
     "answer_label": "エ",
     "explain": [
      "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。",
-     "「data[j ＋ 1] > data[j]」→ 戻り値は {3, 7, 5, 2}",
+     "「data[j ＋ 1] ＞ data[j]」→ 戻り値は {3, 7, 5, 2}",
      "「data[j] ≠ data[j ＋ 1]」→ 戻り値は {2, 7, 5, 3}",
-     "「data[j] < data[j ＋ 1]」→ 戻り値は {3, 7, 5, 2}",
-     "「data[j] > data[j ＋ 1]」→ 戻り値は {2, 3, 5, 7}（正解）"
+     "「data[j] ＜ data[j ＋ 1]」→ 戻り値は {3, 7, 5, 2}",
+     "「data[j] ＞ data[j ＋ 1]」→ 戻り値は {2, 3, 5, 7}（正解）"
     ],
     "focus": {
      "line": 4,
@@ -178,7 +178,7 @@
    "実行した直後の data は、順に {2, 3, 7, 5} → {2, 3, 5, 7} です。",
    "2回目の直後なので、答えは {2, 3, 5, 7} です。"
   ],
-  "source": "○整数型の配列: onePass(整数型の配列: data)\n  整数型: j, tmp\n  for (j を 1 から dataの要素数 － 1 まで 1 ずつ増やす)\n    if (data[j] > data[j ＋ 1])\n      tmp ← data[j]\n      data[j] ← data[j ＋ 1]\n      data[j ＋ 1] ← tmp\n    endif\n  endfor\n  return data",
+  "source": "○整数型の配列: onePass(整数型の配列: data)\n  整数型: j, tmp\n  for (j を 1 から dataの要素数 － 1 まで 1 ずつ増やす)\n    if (data[j] ＞ data[j ＋ 1])\n      tmp ← data[j]\n      data[j] ← data[j ＋ 1]\n      data[j ＋ 1] ← tmp\n    endif\n  endfor\n  return data",
   "markers": {
    "7": "α"
   },

@@ -20,7 +20,7 @@
      },
      {
       "label": "イ",
-      "text": "data[i] > target"
+      "text": "data[i] ＞ target"
      },
      {
       "label": "ウ",
@@ -36,7 +36,7 @@
     "explain": [
      "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。",
      "「data[1] ≠ target」→ 戻り値は 0",
-     "「data[i] > target」→ 戻り値は 2",
+     "「data[i] ＞ target」→ 戻り値は 2",
      "「data[i] ≠ target」→ 戻り値は 3（正解）",
      "「data[i ＋ 1] ≠ target」→ 戻り値は 2"
     ],
@@ -131,13 +131,13 @@
    {
     "label": "ア",
     "texts": [
-     "data[i] < target"
+     "data[i] ＜ target"
     ]
    },
    {
     "label": "イ",
     "texts": [
-     "data[i] > target"
+     "data[i] ＞ target"
     ]
    },
    {
@@ -175,8 +175,8 @@
   "answer_text": "data[i] ≠ target",
   "explain": [
    "それぞれの選択肢を空欄に入れて，実際に動かした結果は次のとおりです。",
-   "「data[i] < target」→ 戻り値は 1",
-   "「data[i] > target」→ 戻り値は 2",
+   "「data[i] ＜ target」→ 戻り値は 1",
+   "「data[i] ＞ target」→ 戻り値は 2",
    "「data[i] ＝ target」→ 戻り値は 1",
    "「data[i] ≠ i」→ 戻り値は 0",
    "「data[i ＋ 1] ≠ target」→ 戻り値は 2",

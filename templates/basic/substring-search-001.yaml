@@ -19,7 +19,7 @@ source: |
       while (j ≦ patの要素数 and text[i ＋ j － 1] ＝ pat[j])   // @cmp
         j ← j ＋ 1   // @adv
       endwhile
-      if (j > patの要素数)
+      if (j ＞ patの要素数)
         return i
       endif
     endfor

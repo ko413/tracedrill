@@ -5,7 +5,7 @@
  "seed": 25,
  "description": "関数 digitSum は、正の整数 n の各桁の数字の和を返す。",
  "call": "digitSum(13737)",
- "source": "○整数型: digitSum(整数型: n)\n  整数型: sum ← 0\n  do\n    sum ← sum ＋ n mod 10\n    n ← n ÷ 10 の商\n  while (n > 0)\n  return sum",
+ "source": "○整数型: digitSum(整数型: n)\n  整数型: sum ← 0\n  do\n    sum ← sum ＋ n mod 10\n    n ← n ÷ 10 の商\n  while (n ＞ 0)\n  return sum",
  "explanation": "10 で割った余りが一の位です。それを sum に足し、n を 10 で割った商に置き換えると、次の桁が一の位に来ます。\nn が 0 になるまで繰り返すと、和は 21 になります。",
  "practice": {
   "source": "○整数型: digitSum(整数型: n)\n  整数型: sum ← 0\n  do\n    sum ← sum ＋ n mod 10\n    n ← n ÷ 10 の商\n  while (［　ａ　］)\n  return sum",
@@ -16,28 +16,28 @@
     "choices": [
      {
       "label": "ア",
-      "text": "n > 0"
+      "text": "n ＞ 0"
      },
      {
       "label": "イ",
-      "text": "sum > 10"
+      "text": "sum ＞ 10"
      },
      {
       "label": "ウ",
-      "text": "sum > 0"
+      "text": "sum ＞ 0"
      },
      {
       "label": "エ",
       "text": "n ≧ 10"
      }
     ],
-    "answer": "n > 0",
+    "answer": "n ＞ 0",
     "answer_label": "ア",
     "explain": [
      "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。",
-     "「n > 0」→ 戻り値は 21（正解）",
-     "「sum > 10」→ 戻り値は 7",
-     "「sum > 0」→ 繰返しが終わらない",
+     "「n ＞ 0」→ 戻り値は 21（正解）",
+     "「sum ＞ 10」→ 戻り値は 7",
+     "「sum ＞ 0」→ 繰返しが終わらない",
      "「n ≧ 10」→ 戻り値は 20"
     ],
     "focus": {
@@ -193,7 +193,7 @@
    "戻り値になる sum は、0 → 7 → 10 → 17 → 20 → 21 と変わります。",
    "7行目で返す時点の値 21 が答えです。"
   ],
-  "source": "○整数型: digitSum(整数型: n)\n  整数型: sum ← 0\n  do\n    sum ← sum ＋ n mod 10\n    n ← n ÷ 10 の商\n  while (n > 0)\n  return sum",
+  "source": "○整数型: digitSum(整数型: n)\n  整数型: sum ← 0\n  do\n    sum ← sum ＋ n mod 10\n    n ← n ÷ 10 の商\n  while (n ＞ 0)\n  return sum",
   "markers": {
    "4": "α"
   },

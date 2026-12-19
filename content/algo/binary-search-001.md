@@ -10,7 +10,7 @@ summary: 探す範囲を半分ずつ狭める探索。low・high・middle の3�
 
 - 表の列は `low`、`high`、`middle`、`data[middle]` の4つにします。
 - `middle` は「(low ＋ high) ÷ 2 の商」です。割り切れないときは切り捨てます。
-- 範囲を動かすときは `middle ＋ 1` か `middle − 1` です。`middle` 自身はもう調べたので、範囲から外します。
+- 範囲を動かすときは `middle ＋ 1` か `middle － 1` です。`middle` 自身はもう調べたので、範囲から外します。
 
 ## よくある間違い
 

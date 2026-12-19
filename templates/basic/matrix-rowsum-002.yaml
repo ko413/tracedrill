@@ -22,7 +22,7 @@ source: |
       for (c を 1 から mの列数 まで 1 ずつ増やす)
         sum ← sum ＋ m[r, c]   // @add
       endfor
-      outの末尾に sum を追加する
+      outの末尾 に sum を追加する
     endfor
     return out
 

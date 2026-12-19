@@ -3,7 +3,7 @@
  "template_id": "longest-run-001",
  "seed": 29,
  "call": "longestRun({\"a\", \"b\", \"c\", \"b\", \"b\", \"b\", \"c\"})",
- "source": "○整数型: longestRun(文字型の配列: s)\n  整数型: best ← 1\n  整数型: run ← 1\n  整数型: i\n  for (i を 2 から sの要素数 まで 1 ずつ増やす)\n    if (s[i] ＝ s[i － 1])\n      run ← run ＋ 1\n    else\n      run ← 1\n    endif\n    if (run > best)\n      best ← run\n    endif\n  endfor\n  return best",
+ "source": "○整数型: longestRun(文字型の配列: s)\n  整数型: best ← 1\n  整数型: run ← 1\n  整数型: i\n  for (i を 2 から sの要素数 まで 1 ずつ増やす)\n    if (s[i] ＝ s[i － 1])\n      run ← run ＋ 1\n    else\n      run ← 1\n    endif\n    if (run ＞ best)\n      best ← run\n    endif\n  endfor\n  return best",
  "trace": {
   "names": [
    "s",

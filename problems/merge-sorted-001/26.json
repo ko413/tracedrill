@@ -5,10 +5,10 @@
  "seed": 24,
  "description": "関数 merge は、昇順に並んだ二つの配列 a と b を、昇順を保ったまま一つの配列にまとめて返す。配列の要素番号は 1 から始まる。",
  "call": "merge({3, 5, 7}, {1, 2, 5})",
- "source": "○整数型の配列: merge(整数型の配列: a, 整数型の配列: b)\n  整数型の配列: c ← {}\n  整数型: i ← 1\n  整数型: j ← 1\n  while (i ≦ aの要素数 and j ≦ bの要素数)\n    if (a[i] ≦ b[j])\n      cの末尾に a[i] を追加する\n      i ← i ＋ 1\n    else\n      cの末尾に b[j] を追加する\n      j ← j ＋ 1\n    endif\n  endwhile\n  while (i ≦ aの要素数)\n    cの末尾に a[i] を追加する\n    i ← i ＋ 1\n  endwhile\n  while (j ≦ bの要素数)\n    cの末尾に b[j] を追加する\n    j ← j ＋ 1\n  endwhile\n  return c",
+ "source": "○整数型の配列: merge(整数型の配列: a, 整数型の配列: b)\n  整数型の配列: c ← {}\n  整数型: i ← 1\n  整数型: j ← 1\n  while (i ≦ aの要素数 and j ≦ bの要素数)\n    if (a[i] ≦ b[j])\n      cの末尾 に a[i] を追加する\n      i ← i ＋ 1\n    else\n      cの末尾 に b[j] を追加する\n      j ← j ＋ 1\n    endif\n  endwhile\n  while (i ≦ aの要素数)\n    cの末尾 に a[i] を追加する\n    i ← i ＋ 1\n  endwhile\n  while (j ≦ bの要素数)\n    cの末尾 に b[j] を追加する\n    j ← j ＋ 1\n  endwhile\n  return c",
  "explanation": "i は a の、j は b の「まだ取り出していない先頭」を指します。二つの先頭を比べて小さいほうを c の末尾に移し、移したほうの番号を 1 進めます。\nどちらかが空になったら、残りをそのまま末尾に移します。結果は {1, 2, 3, 5, 5, 7} です。",
  "practice": {
-  "source": "○整数型の配列: merge(整数型の配列: a, 整数型の配列: b)\n  整数型の配列: c ← {}\n  整数型: i ← 1\n  整数型: j ← 1\n  while (i ≦ aの要素数 and j ≦ bの要素数)\n    if (［　ａ　］)\n      cの末尾に a[i] を追加する\n      i ← i ＋ 1\n    else\n      cの末尾に b[j] を追加する\n      j ← j ＋ 1\n    endif\n  endwhile\n  while (i ≦ aの要素数)\n    cの末尾に a[i] を追加する\n    i ← i ＋ 1\n  endwhile\n  while (j ≦ bの要素数)\n    cの末尾に b[j] を追加する\n    j ← j ＋ 1\n  endwhile\n  return c",
+  "source": "○整数型の配列: merge(整数型の配列: a, 整数型の配列: b)\n  整数型の配列: c ← {}\n  整数型: i ← 1\n  整数型: j ← 1\n  while (i ≦ aの要素数 and j ≦ bの要素数)\n    if (［　ａ　］)\n      cの末尾 に a[i] を追加する\n      i ← i ＋ 1\n    else\n      cの末尾 に b[j] を追加する\n      j ← j ＋ 1\n    endif\n  endwhile\n  while (i ≦ aの要素数)\n    cの末尾 に a[i] を追加する\n    i ← i ＋ 1\n  endwhile\n  while (j ≦ bの要素数)\n    cの末尾 に b[j] を追加する\n    j ← j ＋ 1\n  endwhile\n  return c",
   "questions": [
    {
     "type": "fill_blank",
@@ -210,7 +210,7 @@
    "「a[i] ≦ b[1]」→ 戻り値は {1, 2, 5, 3, 5, 7}",
    "「i ≦ j」→ 戻り値は {3, 1, 5, 2, 7, 5}"
   ],
-  "source": "○整数型の配列: merge(整数型の配列: a, 整数型の配列: b)\n  整数型の配列: c ← {}\n  整数型: i ← 1\n  整数型: j ← 1\n  while (i ≦ aの要素数 and j ≦ bの要素数)\n    if (［　ａ　］)\n      cの末尾に a[i] を追加する\n      i ← i ＋ 1\n    else\n      cの末尾に b[j] を追加する\n      j ← j ＋ 1\n    endif\n  endwhile\n  while (i ≦ aの要素数)\n    cの末尾に a[i] を追加する\n    i ← i ＋ 1\n  endwhile\n  while (j ≦ bの要素数)\n    cの末尾に b[j] を追加する\n    j ← j ＋ 1\n  endwhile\n  return c",
+  "source": "○整数型の配列: merge(整数型の配列: a, 整数型の配列: b)\n  整数型の配列: c ← {}\n  整数型: i ← 1\n  整数型: j ← 1\n  while (i ≦ aの要素数 and j ≦ bの要素数)\n    if (［　ａ　］)\n      cの末尾 に a[i] を追加する\n      i ← i ＋ 1\n    else\n      cの末尾 に b[j] を追加する\n      j ← j ＋ 1\n    endif\n  endwhile\n  while (i ≦ aの要素数)\n    cの末尾 に a[i] を追加する\n    i ← i ＋ 1\n  endwhile\n  while (j ≦ bの要素数)\n    cの末尾 に b[j] を追加する\n    j ← j ＋ 1\n  endwhile\n  return c",
   "markers": {},
   "focus": {
    "line": 6,

@@ -17,7 +17,7 @@ source: |
     for (i を 2 から dataの要素数 まで 1 ずつ増やす)
       key ← data[i]
       j ← i － 1
-      while (j ≧ 1 and data[j] > key)
+      while (j ≧ 1 and data[j] ＞ key)
         data[j ＋ 1] ← data[j]   // @shift
         j ← j － 1
       endwhile
@@ -35,13 +35,13 @@ questions:
   - {type: var_at_line, line: put, var: data, pass: random}
   - {type: exec_count, line: shift}
   - type: fill_blank
-    blank: "data[j] > key"
+    blank: "data[j] ＞ key"
     distractors:
-      - "data[j] < key"
-      - "data[j] > data[i]"
-      - "data[j ＋ 1] > key"
-      - "j > key"
-      - "data[i] > key"
+      - "data[j] ＜ key"
+      - "data[j] ＞ data[i]"
+      - "data[j ＋ 1] ＞ key"
+      - "j ＞ key"
+      - "data[i] ＞ key"
 
 explanation: |
   取り出した要素 key より大きい要素を、右へ1つずつずらして場所を空け、空いた所に key を入れます。

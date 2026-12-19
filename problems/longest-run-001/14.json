@@ -5,10 +5,10 @@
  "seed": 11,
  "description": "関数 longestRun は、文字の配列 s の中で、同じ文字が連続する部分の最長の長さを返す。配列の要素番号は 1 から始まる。",
  "call": "longestRun({\"c\", \"c\", \"a\", \"c\", \"c\", \"a\", \"a\"})",
- "source": "○整数型: longestRun(文字型の配列: s)\n  整数型: best ← 1\n  整数型: run ← 1\n  整数型: i\n  for (i を 2 から sの要素数 まで 1 ずつ増やす)\n    if (s[i] ＝ s[i － 1])\n      run ← run ＋ 1\n    else\n      run ← 1\n    endif\n    if (run > best)\n      best ← run\n    endif\n  endfor\n  return best",
+ "source": "○整数型: longestRun(文字型の配列: s)\n  整数型: best ← 1\n  整数型: run ← 1\n  整数型: i\n  for (i を 2 から sの要素数 まで 1 ずつ増やす)\n    if (s[i] ＝ s[i － 1])\n      run ← run ＋ 1\n    else\n      run ← 1\n    endif\n    if (run ＞ best)\n      best ← run\n    endif\n  endfor\n  return best",
  "explanation": "run は「今続いている同じ文字の長さ」、best は「これまでの最長」です。\n前の文字と同じなら run を 1 増やし、違えば 1 に戻します。最長の長さは 2 です。",
  "practice": {
-  "source": "○整数型: longestRun(文字型の配列: s)\n  整数型: best ← 1\n  整数型: run ← 1\n  整数型: i\n  for (i を 2 から sの要素数 まで 1 ずつ増やす)\n    if (s[i] ＝ s[i － 1])\n      run ← run ＋ 1\n    else\n      run ← 1\n    endif\n    if (run > best)\n      best ← run\n    endif\n  endfor\n  return best",
+  "source": "○整数型: longestRun(文字型の配列: s)\n  整数型: best ← 1\n  整数型: run ← 1\n  整数型: i\n  for (i を 2 から sの要素数 まで 1 ずつ増やす)\n    if (s[i] ＝ s[i － 1])\n      run ← run ＋ 1\n    else\n      run ← 1\n    endif\n    if (run ＞ best)\n      best ← run\n    endif\n  endfor\n  return best",
   "questions": [
    {
     "type": "var_at_line",
@@ -181,7 +181,7 @@
    "戻り値になる best は、1 → 2 と変わります。",
    "15行目で返す時点の値 2 が答えです。"
   ],
-  "source": "○整数型: longestRun(文字型の配列: s)\n  整数型: best ← 1\n  整数型: run ← 1\n  整数型: i\n  for (i を 2 から sの要素数 まで 1 ずつ増やす)\n    if (s[i] ＝ s[i － 1])\n      run ← run ＋ 1\n    else\n      run ← 1\n    endif\n    if (run > best)\n      best ← run\n    endif\n  endfor\n  return best",
+  "source": "○整数型: longestRun(文字型の配列: s)\n  整数型: best ← 1\n  整数型: run ← 1\n  整数型: i\n  for (i を 2 から sの要素数 まで 1 ずつ増やす)\n    if (s[i] ＝ s[i － 1])\n      run ← run ＋ 1\n    else\n      run ← 1\n    endif\n    if (run ＞ best)\n      best ← run\n    endif\n  endfor\n  return best",
   "markers": {},
   "focus": {
    "line": 15,

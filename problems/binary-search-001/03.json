@@ -5,10 +5,10 @@
  "seed": 7,
  "description": "関数 search は、昇順に並んだ配列 data から target を探し、見つかった要素番号を返す。見つからなければ 0 を返す。配列の要素番号は 1 から始まる。",
  "call": "search({9, 10, 13, 20, 24, 25, 26, 37, 40}, 20)",
- "source": "○整数型: search(整数型の配列: data, 整数型: target)\n  整数型: low ← 1\n  整数型: high ← dataの要素数\n  整数型: middle\n  while (low ≦ high)\n    middle ← (low ＋ high) ÷ 2 の商\n    if (data[middle] < target)\n      low ← middle ＋ 1\n    elseif (data[middle] > target)\n      high ← middle － 1\n    else\n      return middle\n    endif\n  endwhile\n  return 0",
+ "source": "○整数型: search(整数型の配列: data, 整数型: target)\n  整数型: low ← 1\n  整数型: high ← dataの要素数\n  整数型: middle\n  while (low ≦ high)\n    middle ← (low ＋ high) ÷ 2 の商\n    if (data[middle] ＜ target)\n      low ← middle ＋ 1\n    elseif (data[middle] ＞ target)\n      high ← middle － 1\n    else\n      return middle\n    endif\n  endwhile\n  return 0",
  "explanation": "探す範囲の真ん中 middle と target を比べ、範囲を半分ずつ狭めていきます。\ndata[middle] が target と等しくなったときの middle、つまり 4 が戻り値です。",
  "practice": {
-  "source": "○整数型: search(整数型の配列: data, 整数型: target)\n  整数型: low ← 1\n  整数型: high ← dataの要素数\n  整数型: middle\n  while (low ≦ high)\n    middle ← (low ＋ high) ÷ 2 の商\n    if (［　ａ　］)\n      low ← middle ＋ 1\n    elseif (data[middle] > target)\n      high ← middle － 1\n    else\n      return middle\n    endif\n  endwhile\n  return 0",
+  "source": "○整数型: search(整数型の配列: data, 整数型: target)\n  整数型: low ← 1\n  整数型: high ← dataの要素数\n  整数型: middle\n  while (low ≦ high)\n    middle ← (low ＋ high) ÷ 2 の商\n    if (［　ａ　］)\n      low ← middle ＋ 1\n    elseif (data[middle] ＞ target)\n      high ← middle － 1\n    else\n      return middle\n    endif\n  endwhile\n  return 0",
   "questions": [
    {
     "type": "fill_blank",
@@ -16,29 +16,29 @@
     "choices": [
      {
       "label": "ア",
-      "text": "middle < target"
+      "text": "middle ＜ target"
      },
      {
       "label": "イ",
-      "text": "data[high] < target"
+      "text": "data[high] ＜ target"
      },
      {
       "label": "ウ",
-      "text": "data[low] < target"
+      "text": "data[low] ＜ target"
      },
      {
       "label": "エ",
-      "text": "data[middle] < target"
+      "text": "data[middle] ＜ target"
      }
     ],
-    "answer": "data[middle] < target",
+    "answer": "data[middle] ＜ target",
     "answer_label": "エ",
     "explain": [
      "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。",
-     "「middle < target」→ 戻り値は 0",
-     "「data[high] < target」→ 戻り値は 2",
-     "「data[low] < target」→ 戻り値は 0",
-     "「data[middle] < target」→ 戻り値は 4（正解）"
+     "「middle ＜ target」→ 戻り値は 0",
+     "「data[high] ＜ target」→ 戻り値は 2",
+     "「data[low] ＜ target」→ 戻り値は 0",
+     "「data[middle] ＜ target」→ 戻り値は 4（正解）"
     ],
     "focus": {
      "line": 7,
@@ -194,7 +194,7 @@
    "実行した直後の middle は、順に 5 → 2 → 3 → 4 です。",
    "4回目の直後なので、答えは 4 です。"
   ],
-  "source": "○整数型: search(整数型の配列: data, 整数型: target)\n  整数型: low ← 1\n  整数型: high ← dataの要素数\n  整数型: middle\n  while (low ≦ high)\n    middle ← (low ＋ high) ÷ 2 の商\n    if (data[middle] < target)\n      low ← middle ＋ 1\n    elseif (data[middle] > target)\n      high ← middle － 1\n    else\n      return middle\n    endif\n  endwhile\n  return 0",
+  "source": "○整数型: search(整数型の配列: data, 整数型: target)\n  整数型: low ← 1\n  整数型: high ← dataの要素数\n  整数型: middle\n  while (low ≦ high)\n    middle ← (low ＋ high) ÷ 2 の商\n    if (data[middle] ＜ target)\n      low ← middle ＋ 1\n    elseif (data[middle] ＞ target)\n      high ← middle － 1\n    else\n      return middle\n    endif\n  endwhile\n  return 0",
   "markers": {
    "6": "α"
   },

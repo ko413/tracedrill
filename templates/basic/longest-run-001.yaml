@@ -21,7 +21,7 @@ source: |
       else
         run ← 1   // @reset
       endif
-      if (run > best)
+      if (run ＞ best)
         best ← run   // @upd
       endif
     endfor
@@ -45,11 +45,11 @@ questions:
       - "s[i] ＝ s[i ＋ 1]"
       - "s[i － 1] ＝ s[1]"
       - "i ＝ run"
-    blank_b: "run > best"
+    blank_b: "run ＞ best"
     distractors_b:
-      - "run < best"
-      - "i > best"
-      - "run > i"
+      - "run ＜ best"
+      - "i ＞ best"
+      - "run ＞ i"
 
 explanation: |
   run は「今続いている同じ文字の長さ」、best は「これまでの最長」です。
