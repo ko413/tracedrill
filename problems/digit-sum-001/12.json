@@ -5,10 +5,10 @@
  "seed": 23,
  "description": "関数 digitSum は、正の整数 n の各桁の数字の和を返す。",
  "call": "digitSum(54531)",
- "source": "○整数型: digitSum(整数型: n)\n  整数型: sum ← 0\n  do\n    sum ← sum ＋ n ÷ 10 の余り\n    n ← n ÷ 10 の商\n  while (n > 0)\n  return sum",
+ "source": "○整数型: digitSum(整数型: n)\n  整数型: sum ← 0\n  do\n    sum ← sum ＋ n mod 10\n    n ← n ÷ 10 の商\n  while (n > 0)\n  return sum",
  "explanation": "10 で割った余りが一の位です。それを sum に足し、n を 10 で割った商に置き換えると、次の桁が一の位に来ます。\nn が 0 になるまで繰り返すと、和は 18 になります。",
  "practice": {
-  "source": "○整数型: digitSum(整数型: n)\n  整数型: sum ← 0\n  do\n    sum ← sum ＋ n ÷ 10 の余り\n    n ← n ÷ 10 の商\n  while (n > 0)\n  return sum",
+  "source": "○整数型: digitSum(整数型: n)\n  整数型: sum ← 0\n  do\n    sum ← sum ＋ n mod 10\n    n ← n ÷ 10 の商\n  while (n > 0)\n  return sum",
   "questions": [
    {
     "type": "var_at_line",
@@ -181,7 +181,7 @@
    "実行した直後の sum は、順に 1 → 4 → 9 → 13 → 18 です。",
    "1回目の直後なので、答えは 1 です。"
   ],
-  "source": "○整数型: digitSum(整数型: n)\n  整数型: sum ← 0\n  do\n    sum ← sum ＋ n ÷ 10 の余り\n    n ← n ÷ 10 の商\n  while (n > 0)\n  return sum",
+  "source": "○整数型: digitSum(整数型: n)\n  整数型: sum ← 0\n  do\n    sum ← sum ＋ n mod 10\n    n ← n ÷ 10 の商\n  while (n > 0)\n  return sum",
   "markers": {
    "4": "α"
   },
