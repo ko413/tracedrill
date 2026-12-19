@@ -159,7 +159,8 @@ pre code { border: none; padding: 0; background: none; }
 .daily h1 { font-size: 1.25rem; margin: 0.4rem 0 0; }
 .daily-lead { margin: 0 0 0.6rem; font-size: 0.9rem; color: var(--muted); }
 .resume { margin: 0 0 0.7rem; }
-.daily-title { font-size: 1.15rem; margin: 0 0 0.3rem; padding: 0 0 0 0.6rem; border-bottom: none; border-left: 5px solid var(--accent); line-height: 1.4; }
+.daily-title { font-size: 1.15rem; margin: 0 0 0.3rem; padding: 0 0 0 0.6rem; border-bottom: none; border-left: 5px solid var(--primary); line-height: 1.4; }
+@media (prefers-color-scheme: dark) { .daily-title { border-left-color: var(--green); } }
 .daily .question { margin: 0.4rem 0 0; padding: 0.6rem 0.9rem 0.9rem; }
 .daily-meta, .daily-call { margin: 0 0 0.3rem; font-size: 0.9rem; }
 .daily .prompt { margin: 0.6rem 0 0.4rem; font-weight: 700; }
@@ -387,8 +388,9 @@ body.lesson main { padding-top: 0; }
 .problem.js[data-mode="practice"] .answer-bar .answer-button { display: flex; width: 100%; max-width: 36rem; margin: 0 auto 4px; }
 
 /* 答えたあとの帯：正解は緑、不正解は赤。3行まで（見出し、正解、続ける） */
-.problem.js[data-mode="practice"] .lesson-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: 1fr auto; grid-template-areas: "title explain" "answer answer" "go go"; gap: 0.1rem 1rem; padding: 0.8rem 1rem calc(0.8rem + env(safe-area-inset-bottom)); border-top: 2px solid var(--line); animation: sheet-up 0.25s ease-out; }
+.problem.js[data-mode="practice"] .lesson-sheet, .daily .lesson-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: 1fr auto; grid-template-areas: "title explain" "answer answer" "go go"; gap: 0.1rem 1rem; padding: 0.8rem 1rem calc(0.8rem + env(safe-area-inset-bottom)); border-top: 2px solid var(--line); animation: sheet-up 0.25s ease-out; }
 .problem.js[data-mode="practice"] .lesson-sheet[hidden] { display: none; }
+body.daily-sheet-open { padding-bottom: 10rem; }
 .lesson-sheet.is-correct { background: var(--ok-bg); color: var(--ok-fg); border-top-color: var(--primary); }
 .lesson-sheet.is-wrong { background: var(--ng-bg); color: var(--ng-fg); border-top-color: var(--ng-btn); }
 .lesson-sheet > * { max-width: 36rem; width: 100%; margin: 0 auto; }
@@ -408,7 +410,7 @@ body.lesson main { padding-top: 0; }
   .lesson-sheet.is-wrong .button:focus-visible { outline-color: #fca5a5; }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .problem.js[data-mode="practice"] .lesson-sheet { animation: none; } .lesson-meter span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .problem.js[data-mode="practice"] .lesson-sheet, .daily .lesson-sheet { animation: none; } .lesson-meter span { transition: none; } }
 /* 最後の設問の結果の中の「次の問題」は、帯の「続ける」と同じなので出さない */
 .problem.js[data-mode="practice"] .next-near { display: none; }
 @media (min-width: 64rem) {

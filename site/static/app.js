@@ -353,6 +353,17 @@
     return (m ? m + '分' : '') + (m && sec < 10 ? '0' : '') + sec + '秒';
   }
 
+  // 答えたあとに下から出る帯の中身（問題ページと「今日の1問」で共通）
+  function fillSheet(ok, answerLine) {
+    var sheet = document.getElementById('lesson-sheet');
+    var title = document.getElementById('sheet-title');
+    sheet.className = 'lesson-sheet ' + (ok ? 'is-correct' : 'is-wrong');
+    sheet.hidden = false;
+    if (window.Kaomoji) window.Kaomoji.say(title, ok ? 'correct' : 'lessonWrong');
+    else title.textContent = ok ? '正解！' : 'おしい！';
+    document.getElementById('sheet-answer').textContent = answerLine;
+  }
+
   // 日付（日本時間）で決まる1問を出す。同じ日は誰が見ても同じ問題になる。
   (function () {
     var dailyData = document.getElementById('daily-data');
@@ -364,6 +375,34 @@
     var now = new Date(Date.now() + 9 * 3600 * 1000);
     var today = Math.floor(now.getTime() / 86400000);
     var offset = 0;
+    var shown = null;
+    var dailySheet = document.getElementById('lesson-sheet');
+
+    function closeSheet() {
+      dailySheet.hidden = true;
+      document.body.classList.remove('daily-sheet-open');
+    }
+
+    // 「解答する」は固定していないので、帯に選択肢が隠れるときは、その分だけページを送る
+    function openSheet(ok) {
+      fillSheet(ok, '正解：' + shown.answer + '　' + shown.answer_text);
+      var go = document.getElementById('sheet-go');
+      go.setAttribute('href', base + shown.path);
+      document.body.classList.add('daily-sheet-open');
+      var hidden = body.querySelector('.daily-choices').getBoundingClientRect().bottom -
+        (window.innerHeight - dailySheet.offsetHeight) + 8;
+      if (hidden > 0) window.scrollBy(0, hidden);
+      go.focus({ preventScroll: true });
+    }
+
+    document.getElementById('sheet-explain').addEventListener('click', function (event) {
+      var details = document.getElementById('daily-explain');
+      if (!details) return;
+      event.preventDefault();
+      details.open = true;
+      details.scrollIntoView({ block: 'start' });
+      details.querySelector('summary').focus({ preventScroll: true });
+    });
 
     function esc(text) {
       return String(text).replace(/[&<>"]/g, function (c) {
@@ -372,6 +411,8 @@
     }
 
     function show(item) {
+      shown = item;
+      closeSheet();
       var choices = item.choices.map(function (c) {
         return '<label><input type="radio" name="daily" value="' + esc(c.label) + '"> <b>' + esc(c.label) +
                '</b>　<span>' + esc(c.text) + '</span></label>';
@@ -385,10 +426,9 @@
         '<p class="prompt">' + esc(item.prompt) + '</p>' +
         '<div class="daily-choices">' + choices + '</div>' +
         '<button type="button" class="button answer-button" disabled>解答する</button>' +
-        '<div class="result after-answer" aria-live="polite"><p class="verdict"></p>' +
-        '<p><strong>正解：' + esc(item.answer) + '　' + esc(item.answer_text) + '</strong></p><ul>' + explain + '</ul>' +
-        '<p class="daily-next"><a class="button" href="' + esc(base + item.path) + '">トレース表で確かめる</a> ' +
-        '<button type="button" class="chip" id="daily-another">別の問題を解く</button></p></div>';
+        '<div class="result after-answer"><details class="outcome-list" id="daily-explain"><summary>解説</summary>' +
+        '<ul>' + explain + '</ul></details>' +
+        '<p class="daily-next"><button type="button" class="chip" id="daily-another">別の問題を解く</button></p></div>';
       if (item.line) {
         all('.giji-code tr[data-line="' + item.line + '"]', body).forEach(function (el) { el.classList.add('focus'); });
       }
@@ -401,14 +441,13 @@
         if (!chosen) return;
         var ok = chosen.value === item.answer;
         body.classList.add('answered', ok ? 'is-correct' : 'is-wrong');
-        verdict(body.querySelector('.verdict'), ok, true);
         all('input[type="radio"]', body).forEach(function (radio) {
           radio.disabled = true;
           if (radio.value === item.answer) radio.parentNode.classList.add('is-answer');
           else if (radio.checked) radio.parentNode.classList.add('is-chosen-wrong');
         });
         button.hidden = true;
-        focusResult(body, true);
+        openSheet(ok);
       });
       body.querySelector('#daily-another').addEventListener('click', function () {
         offset += 1;
@@ -568,8 +607,6 @@
   // 設問2以降は、文を消さずに hidden で隠しておく（検索のため）。
   var bar = document.getElementById('lesson-bar');
   var sheet = document.getElementById('lesson-sheet');
-  var sheetTitle = document.getElementById('sheet-title');
-  var sheetAnswer = document.getElementById('sheet-answer');
   var sheetNext = document.getElementById('sheet-next');
   var sheetGo = document.getElementById('sheet-go');
   var sheetExplain = document.getElementById('sheet-explain');
@@ -596,11 +633,7 @@
     var question = quiz.practice[index];
     var choice = section.querySelector('input[type="radio"][value="' + question.answer + '"]');
     var text = choice ? choice.parentNode.querySelector('span').textContent : '';
-    sheet.className = 'lesson-sheet ' + (ok ? 'is-correct' : 'is-wrong');
-    sheet.hidden = false;
-    if (window.Kaomoji) window.Kaomoji.say(sheetTitle, ok ? 'correct' : 'lessonWrong');
-    else sheetTitle.textContent = ok ? '正解！' : 'おしい！';
-    sheetAnswer.textContent = '正解：' + question.answer + '　' + text;
+    fillSheet(ok, '正解：' + question.answer + '　' + text);
     var last = index === practice.length - 1;
     sheetNext.hidden = last;
     sheetGo.hidden = !last;

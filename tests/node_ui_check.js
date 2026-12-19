@@ -81,7 +81,7 @@ const SHEET = `(() => {
   await open('/q/loop-sum-001/01/#exam');
   out.keyboard.exam = await solve('.question[data-kind=exam]');
   await open('/');
-  out.keyboard.daily = await solve('#daily-body');
+  out.keyboard.daily = await solve('#daily-body', SHEET.replace('sheet-next', 'sheet-go'));
 
   // ヒント：Tab と Enter・Space だけで1つずつ開く
   const summaryState = async (name) => {

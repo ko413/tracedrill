@@ -8,11 +8,12 @@
   {% for choice in item.choices %}<label><input type="radio" name="daily" value="{{ choice.label }}"> <b>{{ choice.label }}</b>　<span>{{ choice.text }}</span></label>{% endfor %}
 </div>
 <button type="button" class="button answer-button" disabled>解答する</button>
-<div class="result after-answer" aria-live="polite">
-  <p class="verdict"></p>
-  <p><strong>正解：{{ item.answer }}　{{ item.answer_text }}</strong></p>
-  <ul>{% for line in item.explain %}<li>{{ line }}</li>{% endfor %}</ul>
-  <p class="daily-next"><a class="button" href="{{ url(item.path) }}">トレース表で確かめる</a> <button type="button" class="chip" id="daily-another">別の問題を解く</button></p>
+<div class="result after-answer">
+  <details class="outcome-list" id="daily-explain">
+    <summary>解説</summary>
+    <ul>{% for line in item.explain %}<li>{{ line }}</li>{% endfor %}</ul>
+  </details>
+  <p class="daily-next"><button type="button" class="chip" id="daily-another">別の問題を解く</button></p>
 </div>
 {% endmacro %}
 {% block content %}
@@ -24,6 +25,13 @@
   {% if daily %}
   <h2 class="daily-title" id="daily-label" data-kaomoji="daily">今日の1問</h2>
   <div class="question" id="daily-body">{{ daily_card(daily[0]) }}</div>
+  {# 問題ページと同じ、答えたあとに下から出る帯。「続ける」は、その問題のページ（トレース表）へ #}
+  <div class="lesson-sheet" id="lesson-sheet" role="status" hidden>
+    <p class="sheet-title" id="sheet-title"></p>
+    <p class="sheet-answer" id="sheet-answer"></p>
+    <a class="button sheet-go" id="sheet-go" href="{{ url(daily[0].path) }}">続ける</a>
+    <a class="sheet-explain" id="sheet-explain" href="#daily-explain">解説を見る</a>
+  </div>
   {% endif %}
 </section>
 
@@ -58,8 +66,9 @@
 
 <section>
   <h2>擬似言語の読み方ガイド</h2>
+  <p>科目Bの擬似言語でつまずきやすい書き方と、トレース表の作り方をまとめました。</p>
   <ul class="links">
-    {% for guide in guides %}<li><a href="{{ url(guide.path) }}">{{ guide.title }}</a> — {{ guide.description }}</li>{% endfor %}
+    {% for guide in guides %}<li><a href="{{ url(guide.path) }}">{{ guide.title }}</a></li>{% endfor %}
   </ul>
 </section>
 <script type="application/json" id="route-data">{{ route_json | safe }}</script>
