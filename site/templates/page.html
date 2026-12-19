@@ -3,7 +3,7 @@
 {% elif site.contact.email %}<p>メール：<a href="mailto:{{ site.contact.email }}">{{ site.contact.email }}</a></p>
 {% else %}<p>お問い合わせ窓口は準備中です。</p>{% endif %}{% endmacro %}
 {% block content %}
-<article>
+<article{% if page.path == '/tokushoho/' %} class="tokushoho"{% endif %}>
 <h1>{{ page.title }}</h1>
 {# lead がある原稿（研修・スクール）は、問い合わせの入口を本文より上に置く #}
 {% if lead is defined %}{% if lead %}<p class="lead">{{ lead }}</p>

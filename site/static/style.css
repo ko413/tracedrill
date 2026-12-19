@@ -465,3 +465,13 @@ body.daily-sheet-open { padding-bottom: 10rem; }
 .member-fine { margin: 1rem 0; font-size: 0.88rem; color: var(--muted); }
 .compare td:not(:last-child) { white-space: nowrap; }
 .member-sample { margin: 0.4rem 0 0; font-size: 0.88rem; }
+
+/* 特定商取引法に基づく表記の表（/tokushoho/ だけ）：左に項目名、緑の縦線、右に内容 */
+.tokushoho table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 0.9rem; line-height: 1.7; }
+.tokushoho th, .tokushoho td { padding: 0.65rem 0.6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.tokushoho th:first-child, .tokushoho td:first-child { width: 30%; background: var(--code); font-weight: 700; }
+.tokushoho th + th, .tokushoho td + td { border-left: 3px solid var(--primary); }
+.tokushoho tbody td { border-top: 1px solid var(--line); }
+/* 狭い画面では、項目名の列を7文字（運営統括責任者）が1行に入る幅にする */
+@media (max-width: 480px) { .tokushoho th:first-child, .tokushoho td:first-child { width: 8.5em; } }
+@media (prefers-color-scheme: dark) { .tokushoho th + th, .tokushoho td + td { border-left-color: var(--green); } }
