@@ -77,7 +77,6 @@ pre code { border: none; padding: 0; background: none; }
 .giji-code .blank { font-weight: 700; }
 .giji-code .blank.filled { background: var(--ok-bg); border-radius: 3px; padding: 0 0.2em; }
 .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.scroll-hint { margin: 0 0 0.2rem; font-size: 0.78rem; color: var(--muted); text-align: right; }
 @media (max-width: 40rem) {
   .giji-code, .giji-trace { font-size: 0.78rem; }
   .giji-code td { padding: 0 0.4rem; line-height: 1.65; }
@@ -186,8 +185,6 @@ pre code { border: none; padding: 0; background: none; }
 .mock-intro.is-sample { background: none; border: 0; padding: 0; }
 .mock-timer { position: sticky; top: 0; z-index: 2; background: var(--accent); color: var(--accent-fg); font-weight: 700; text-align: center; padding: 0.2rem; border-radius: 0 0 6px 6px; font-variant-numeric: tabular-nums; }
 .mock-actions { text-align: center; margin: 1.5rem 0; }
-.mock-wrong .chip { text-decoration: none; margin: 0.15rem; }
-.mock-upsell { border: none; padding: 0; background: none; }
 .mock-list { list-style: none; padding: 0; }
 .mock-list li { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius-card); padding: 0.5rem 0.9rem; margin: 0.5rem 0; }
 .mock-list .mock-meta { display: block; font-size: 0.85rem; color: var(--muted); }
@@ -209,13 +206,6 @@ pre code { border: none; padding: 0; background: none; }
 .page-toc a { margin-right: 0.6rem; }
 .related-links { margin-top: 1.5rem; }
 
-/* 模試の結果：題材別の正誤 */
-.mock-breakdown { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
-.mock-breakdown th, .mock-breakdown td { border: 1px solid var(--line); padding: 0.3rem 0.5rem; text-align: left; white-space: nowrap; }
-.mock-breakdown td:nth-child(2), .mock-breakdown th:nth-child(2) { text-align: center; }
-.mock-breakdown tr.is-wrong td:nth-child(2) { color: var(--ng-fg); font-weight: 700; }
-.mock-breakdown tr.is-correct td:nth-child(2) { color: var(--ok-fg); font-weight: 700; }
-.mock-breakdown-box h3 { margin: 1rem 0 0.3rem; }
 .mock-list .mock-single { display: inline-block; margin-top: 0.2rem; font-size: 0.9rem; }
 
 /* 会員ページ：無料と会員の比較 */
@@ -246,7 +236,6 @@ pre code { border: none; padding: 0; background: none; }
 .mock-start { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
 .mock-pending { display: block; margin-bottom: 0.6rem; font-size: 0.9rem; color: var(--muted); }
 .mock-pending .chip { text-decoration: none; margin: 0.15rem; padding: 0.2rem 0.8rem; }
-.mock-wrong .chip { padding: 0.2rem 0.8rem; }
 .mock-timer { padding: 0.35rem; }
 /* 選択肢は行全体を押せるようにする（模試・本番形式） */
 #mode-exam .combo label, .combo label { display: block; padding: 0.35rem 0.2rem; cursor: pointer; }
@@ -426,3 +415,51 @@ body.lesson main { padding-top: 0; }
   .problem > .lesson-bar { max-width: 52rem; }
   .problem.js[data-mode="practice"] .col-program { top: 3.5rem; max-height: calc(100vh - 4rem); }
 }
+
+/* ---- 2026-12 見た目の作り直し3回目：模試の結果、会員ページ ---- */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* 模試の結果：点数 → 3つの枠 → 主ボタン → 間違えた問題（1問1行）→ 正解した問題（閉じる）→ 会員への案内 */
+.mock-summary:not(:empty) { background: none; border: 0; padding: 0; margin: 0.4rem 0 1rem; }
+.mock-score { border: none; margin: 0.4rem 0 0.8rem; padding: 0; font-size: 1.15rem; font-weight: 800; }
+.mock-score-num { font-size: 3rem; line-height: 1.1; color: var(--green); }
+.mock-stats { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0 0 1rem; padding: 0; }
+.mock-stats li { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 0.4rem 0.3rem; text-align: center; line-height: 1.4; }
+.mock-stat-label { display: block; font-size: 0.78rem; color: var(--muted); }
+.mock-stats strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.mock-next { margin: 0 0 1.2rem; }
+.mock-next .button { display: flex; width: 100%; padding: 0 0.8rem; font-size: 1rem; text-align: center; text-wrap: balance; }
+.mock-summary h3 { margin: 1.2rem 0 0.4rem; font-size: 1rem; }
+.review-list { margin: 0.3rem 0; }
+.review-row { border: 2px solid var(--line); border-radius: var(--radius); background: var(--card); margin: 0.4rem 0; }
+.review-row > summary { display: flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0.2rem 0.8rem; cursor: pointer; list-style: none; border-radius: var(--radius); }
+.review-row > summary::-webkit-details-marker { display: none; }
+.review-row > summary::after { content: "▶"; margin-left: auto; flex: none; font-size: 0.75rem; color: var(--muted); }
+.review-row[open] > summary::after { content: "▼"; }
+.rv-mark { flex: none; width: 1.4em; text-align: center; font-weight: 800; font-size: 1.1rem; }
+.is-wrong > summary .rv-mark { color: var(--ng-fg); }
+.is-correct > summary .rv-mark { color: var(--ok-fg); }
+.rv-no { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rv-title { min-width: 0; overflow-wrap: anywhere; }
+.review-row .badge { flex: none; }
+.rv-body { padding: 0 0.6rem 0.6rem; }
+.rv-body .question { border: 0; padding: 0; margin: 0; background: none; }
+.rv-body .question > h2 { display: none; }
+.review-more { margin: 0.8rem 0; }
+.review-more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 700; }
+.mock-upsell { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius-card); padding: 0.2rem 1rem 0.5rem; margin: 1.2rem 0; }
+.mock-upsell .chip { text-decoration: none; }
+
+/* 会員ページ */
+.member-price { margin: 0.6rem 0 1rem; line-height: 1.4; }
+.price-main { font-size: 1.3rem; font-weight: 800; }
+.price-main strong { font-size: 2.6rem; line-height: 1.1; color: var(--green); margin: 0 0.1em; }
+.price-tax, .price-note { font-size: 0.82rem; color: var(--muted); }
+.benefits { list-style: none; padding: 0; margin: 0 0 1.2rem; }
+.benefits li { position: relative; padding: 0.35rem 0 0.35rem 2.2rem; font-weight: 700; }
+.benefits li::before { content: "✓"; position: absolute; left: 0; top: 0.45rem; width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: 0.9rem; line-height: 1; }
+.members .page-cta { margin: 0.6rem 0; }
+.members .page-cta .button { width: 100%; max-width: 24rem; }
+.member-fine { margin: 1rem 0; font-size: 0.88rem; color: var(--muted); }
+.compare td:not(:last-child) { white-space: nowrap; }
+.member-sample { margin: 0.4rem 0 0; font-size: 0.88rem; }

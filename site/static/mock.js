@@ -91,7 +91,6 @@
       el('p', { 'class': 'exam-lead', text: q.lead }),
       el('div', {}, q.body.map(function (p) { return el('p', { text: p }); })),
       el('p', { 'class': 'exam-heading', text: '〔プログラム〕' }),
-      el('p', { 'class': 'scroll-hint', text: '横にスクロールできます' }),
       el('div', { 'class': 'program scroll-x', html: q.program_html }),
       el('p', { 'class': 'exam-heading', text: '解答群' }),
       choices,
@@ -132,39 +131,48 @@
     try { window.history.pushState({ step: step }, '', stepBase + step + '/'); } catch (e) { /* 数えられなくても解ける */ }
   }
 
-  // 採点結果に付ける「題材別の正誤」。linkBase があるとき（サンプル模試）は、練習問題へのリンクも付ける。
-  function breakdownNode(bundle, correct, linkBase) {
-    var rows = bundle.questions.map(function (q, i) {
-      var name = linkBase
-        ? el('a', { href: linkBase + encodeURIComponent(q.template_id.replace(/-00[2-9]$/, '-001')) + '/', text: q.title })
-        : document.createTextNode(q.title);
-      return el('tr', { 'class': correct[i] ? 'is-correct' : 'is-wrong' }, [
-        el('td', {}, [el('a', { href: '#mock-q' + (i + 1), text: '問' + (i + 1) })]),
-        el('td', { text: correct[i] ? '○' : '×' }),       // 結果は、スマホでも見える左側に置く
-        el('td', {}, [name]),
-        el('td', { text: q.level })]);
-    });
-    var table = el('table', { 'class': 'mock-breakdown' }, [
-      el('thead', {}, [el('tr', {}, ['問', '結果', '題材', 'レベル'].map(function (h) { return el('th', { text: h }); }))]),
-      el('tbody', {}, rows)]);
-    var nodes = [el('h3', { text: '題材別の結果' }), el('div', { 'class': 'scroll-x' }, [table])];
-    var missed = bundle.questions.filter(function (q, i) { return !correct[i]; });
-    if (linkBase && missed.length) {
-      // 次に解くドリル：間違えた題材を、やさしい順に3つまで
-      var seen = {}, next = [];
-      missed.forEach(function (q) {
-        var id = q.template_id.replace(/-00[2-9]$/, '-001');
-        if (!seen[id] && next.length < 3) { seen[id] = true; next.push({ id: id, title: q.title }); }
-      });
-      nodes.push(el('h3', { text: '次に解くドリル' }));
-      nodes.push(el('p', { text: '間違えた題材から、やさしい順に選びました。値を変えた問題を続けて解くと、手順が身につきます。' }));
-      nodes.push(el('ul', { 'class': 'links' }, next.map(function (item) {
-        return el('li', {}, [el('a', { href: linkBase + encodeURIComponent(item.id) + '/', text: '「' + item.title + '」の解説と練習問題' })]);
-      })));
-    } else if (linkBase) {
-      nodes.push(el('p', { text: '全問正解です。ほかの題材や、長めのトレース（じっくり）にも挑戦してみてください。' }));
+  // ---- 採点結果 ----
+  // 見直しは「1問1行」。行を押すと、その場に正解・解説・トレース表（採点後の問題そのもの）が開く。
+
+  function practiceId(q) { return q.template_id.replace(/-00[2-9]$/, '-001'); }
+
+  function reviewRow(q, index, ok, section) {
+    var row = el('details', { 'class': 'review-row ' + (ok ? 'is-correct' : 'is-wrong') }, [
+      el('summary', {}, [
+        el('span', { 'class': 'sr-only', text: ok ? '正解、' : '不正解、' }),
+        el('span', { 'class': 'rv-mark', 'aria-hidden': 'true', text: ok ? '○' : '×' }),
+        el('span', { 'class': 'rv-no', text: '問' + (index + 1) }),
+        el('span', { 'class': 'rv-title', text: q.title }),
+        el('span', { 'class': 'badge', text: q.level })]),
+      el('div', { 'class': 'rv-body' }, [section])]);
+    return row;
+  }
+
+  // #mock-q2 のような移動：閉じている行（と、それを包む「正解した問題」）を開いてから、その位置へ移る
+  function openReviewFromHash() {
+    var found = /^#mock-q(\d+)$/.exec(window.location.hash);
+    var target = found && document.getElementById('mock-q' + found[1]);
+    if (!target || !target.closest('.review-row')) return;
+    var node = target.parentNode;
+    while (node && node !== app) {
+      if (node.tagName === 'DETAILS') node.open = true;
+      node = node.parentNode;
     }
-    return el('div', { 'class': 'mock-breakdown-box' }, nodes);
+    target.scrollIntoView();
+  }
+
+  // 点数の下：次の一歩（主ボタン）。間違えた最初の題材の練習へ。全問正解なら、一覧へ
+  function nextStepNode(bundle, correct, linkBase) {
+    var first = -1;
+    correct.forEach(function (ok, i) { if (!ok && first < 0) first = i; });
+    if (first >= 0 && linkBase) {
+      var q = bundle.questions[first];
+      return el('p', { 'class': 'mock-next' }, [
+        el('a', { 'class': 'button', href: linkBase + encodeURIComponent(practiceId(q)) + '/', text: '「' + q.title + '」の練習へ' })]);
+    }
+    var list = root.getAttribute('data-list-url');
+    if (first < 0 && list) return el('p', { 'class': 'mock-next' }, [el('a', { 'class': 'button', href: list, text: '練習問題の一覧へ' })]);
+    return null;
   }
 
   function play(bundle, options) {
@@ -274,26 +282,49 @@
         window.Kaomoji.say(cheer, 'done');
         summary.appendChild(cheer);
       }
-      summary.appendChild(el('h2', { text: '結果：' + score + ' / ' + total + ' 問正解（' + Math.round(score * 100 / total) + '%）' }));
+      summary.appendChild(el('h2', { 'class': 'mock-score' }, [
+        el('span', { 'class': 'mock-score-num', text: String(score) }),
+        document.createTextNode(' / ' + total + ' 問正解')]));
+      function stat(label, value) {
+        return el('li', {}, [el('span', { 'class': 'mock-stat-label', text: label }), el('strong', { text: value })]);
+      }
+      summary.appendChild(el('ul', { 'class': 'mock-stats' }, [
+        stat('正答率', Math.round(score * 100 / total) + '%'),
+        stat('間違い', (total - score) + '問'),
+        stat('時間', startedAt ? clock(used) : '—')]));
       var parts = [];
       if (timeUp) parts.push('時間切れのため、その時点の解答で採点しました。');
-      if (isMock && used) parts.push('かかった時間：' + clock(used) + '。');
       if (blank) parts.push('未解答：' + blank + '問。');
-      parts.push('各問の下に、正解・解説・トレース表があります。');
-      summary.appendChild(el('p', { text: parts.join(' ') }));
-      var wrong = bundle.questions.map(function (q, i) {
-        var s = document.getElementById('mock-q' + (i + 1));
-        return s.classList.contains('is-correct') ? null : el('a', { href: '#mock-q' + (i + 1), 'class': 'chip', text: '問' + (i + 1) });
-      }).filter(Boolean);
-      if (wrong.length) summary.appendChild(el('p', { 'class': 'mock-wrong' }, [document.createTextNode('見直す問題： ')].concat(wrong)));
-      // サンプル模試の会員ページの案内は、長い題材別の表より上に置く
+      if (parts.length) summary.appendChild(el('p', { 'class': 'note', text: parts.join(' ') }));
+      var next = nextStepNode(bundle, correct, options && options.linkBase);
+      if (next) summary.appendChild(next);
+
+      // 見直し：間違えた問題を1問1行で。正解した問題は、閉じた「正解した○問も見る」の中に同じ形で並べる
+      var wrongRows = [], rightRows = [];
+      bundle.questions.forEach(function (q, i) {
+        var row = reviewRow(q, i, correct[i], document.getElementById('mock-q' + (i + 1)));
+        (correct[i] ? rightRows : wrongRows).push(row);
+      });
+      paper.hidden = true;                           // 問題は、行の中へ移した
+      if (wrongRows.length) {
+        summary.appendChild(el('h3', { text: '間違えた問題' }));
+        summary.appendChild(el('div', { 'class': 'review-list' }, wrongRows));
+      } else {
+        summary.appendChild(el('p', { text: '全問正解です。' }));
+      }
+      if (rightRows.length) {
+        summary.appendChild(el('details', { 'class': 'review-more' }, [
+          el('summary', { text: '正解した' + rightRows.length + '問も見る' }),
+          el('div', { 'class': 'review-list' }, rightRows)]));
+      }
+      // サンプル模試だけ：会員への案内
       if (options && options.after) summary.appendChild(options.after());
-      summary.appendChild(breakdownNode(bundle, correct, options && options.linkBase));
       // 共有ボタンは無料のサンプル模試だけ（会員向けの模試には出さない）。押したときだけ X の投稿画面が開く
       if (options && options.share && window.ShareX) {
         summary.appendChild(el('p', { 'class': 'share-row' }, [window.ShareX.link(
           '擬似言語トレースドリルの無料サンプル模試（基本情報 科目B）：' + total + '問中' + score + '問正解', options.share)]));
       }
+      window.addEventListener('hashchange', openReviewFromHash);
       countStep('graded');
       summary.scrollIntoView();
       summary.focus({ preventScroll: true });        // キーボード・読み上げの人が、結果から読み始められるように
@@ -563,7 +594,7 @@
         after: function () {
         return el('div', { 'class': 'mock-upsell' }, [
           el('p', { text: '会員になると、毎月追加される模試と、これまでのすべての回を解けます。新しいアルゴリズムのドリルも先に解けます。' }),
-          el('p', {}, [el('a', { 'class': 'button', href: base, text: '会員ページを見る' })])]);
+          el('p', {}, [el('a', { 'class': 'chip', href: base, text: '会員ページを見る' })])]);
       } });
     }).catch(function () {
       app.hidden = false;

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<article class="members" id="members-app" data-members-base="{{ url('/members/') }}" data-sample="{{ url('/members/sample.json') }}" data-algo-base="{{ url('/algo/') }}" data-step-base="{{ url('/mock/sample/') }}" data-note-url="{{ site.members.note_url }}">
+<article class="members" id="members-app" data-members-base="{{ url('/members/') }}" data-sample="{{ url('/members/sample.json') }}" data-algo-base="{{ url('/algo/') }}" data-list-url="{{ url('/') }}#algorithms" data-step-base="{{ url('/mock/sample/') }}" data-note-url="{{ site.members.note_url }}">
 <h1>無料サンプル模試（16問・80分）</h1>
 <p class="lead" data-hide-on-start>登録なしで、本番と同じ形式（行番号なし・解答群から選ぶ）の模試を解けます。</p>
 <section id="mock-app" hidden></section>

@@ -194,22 +194,19 @@ def test_hints_open_step_by_step_with_the_keyboard(screen, width):
 
 
 @pytest.mark.parametrize("width", ["360", "390", "1280"])
-def test_scroll_notice_follows_the_hint_tables_as_they_open(screen, width):
-    """開いただけで（画面の幅を変えなくても）、はみ出す表にだけ「横にスクロールできます」が付く。"""
+def test_no_scroll_notice_is_shown_for_the_hint_tables(screen, width):
+    """はみ出す表にも「横にスクロールできます」は付けない（はみ出し方は変わらない）。"""
     notices = screen["hints"][width]["notices"]
     assert len(notices["opened"]) == 1 and len(notices["both"]) == 2
-    for table in notices["opened"] + notices["both"]:
-        assert table["notice"] == table["overflow"], notices
+    assert not any(table["notice"] for table in notices["opened"] + notices["both"]), notices
     if width == "360":
         assert notices["both"][1]["overflow"], notices               # ヒント2の表は、この幅でははみ出す
 
 
-def test_scroll_notice_appears_even_if_closed_hints_cannot_be_measured(screen):
-    """閉じている中身の幅が 0 になるブラウザでも、開いたときに案内が付く。"""
+def test_no_scroll_notice_even_if_closed_hints_cannot_be_measured(screen):
     notices = screen["lazyNotices"]
     assert len(notices) == 2 and notices[1]["overflow"], notices
-    for table in notices:
-        assert table["notice"] == table["overflow"], notices
+    assert not any(table["notice"] for table in notices), notices
 
 
 def test_second_hint_is_not_offered_when_there_is_only_one(screen):

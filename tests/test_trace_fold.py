@@ -135,19 +135,14 @@ def test_button_brings_the_columns_back_and_folds_them_again(pages):
     assert result["closed"]["columns"] == ["i"] and result["closed"]["expanded"] == "false"
 
 
-def test_scroll_hint_is_shown_only_while_the_table_overflows(pages):
+def test_no_scroll_hint_is_ever_shown(pages):
+    """「横にスクロールできます」は出さない（操作の説明は書かない）。はみ出し方は今までどおり。"""
     result = narrow(pages, "search")
-    assert not result["first"]["overflow"] and result["first"]["hints"] == 0
-    assert result["opened"]["overflow"] and result["opened"]["hints"] == 1
-    assert not result["closed"]["overflow"] and result["closed"]["hints"] == 0
-    wide = narrow(pages, "wide")["first"]
-    assert wide["overflow"] and wide["hints"] == 1
-
-
-def test_no_stale_hint_on_the_step_by_step_table(pages):
-    result = narrow(pages, "stepper")
-    assert result["first"]["hints"] == 0 and result["step"]["hints"] == 0
-    assert result["opened"]["hints"] == 1 and result["closed"]["hints"] == 0
+    assert not result["first"]["overflow"] and result["opened"]["overflow"] and not result["closed"]["overflow"]
+    assert {key: result[key]["hints"] for key in ("first", "opened", "closed")} == {"first": 0, "opened": 0, "closed": 0}
+    assert narrow(pages, "wide")["first"]["hints"] == 0
+    stepper = narrow(pages, "stepper")
+    assert all(stepper[key]["hints"] == 0 for key in ("first", "step", "opened", "closed"))
 
 
 def test_value_assigned_later_is_not_treated_as_unchanging(pages):

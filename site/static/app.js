@@ -1,4 +1,4 @@
-// 全ページ共通：横にはみ出す表に「横にスクロールできます」の案内を付ける。
+// 全ページ共通：トレース表の列のたたみ。
 // 問題ページ：練習モード（設問を順に解く）と本番形式（1問）の切替え、答え合わせ、トレース表の強調。
 // 外部のライブラリは使っていない。問題のデータはページ内の <script id="quiz-data"> にある。
 (function () {
@@ -41,26 +41,6 @@
     if (scroll) result.querySelector('.verdict').scrollIntoView({ block: 'nearest' });
   }
 
-  // ---- 横スクロールの案内 ----
-  function markScrollable() {
-    all('.scroll-x').forEach(function (box) {
-      // 表との間に「1ステップずつ表示」のボタンが入ることがあるので、付けた案内は覚えておく
-      var hint = box.scrollHint;
-      var before = box.previousElementSibling;
-      if (!hint && before && before.classList.contains('scroll-hint')) hint = box.scrollHint = before;
-      var needs = box.scrollWidth > box.clientWidth + 4;
-      if (needs && !hint) {
-        hint = box.scrollHint = document.createElement('p');
-        hint.className = 'scroll-hint';
-        hint.textContent = '← 横にスクロールできます →';
-        box.parentNode.insertBefore(hint, box);
-      } else if (!needs && hint) {
-        hint.parentNode.removeChild(hint);
-        box.scrollHint = null;
-      }
-    });
-  }
-
   // ---- トレース表：狭い画面では、値がずっと同じ列をたたむ ----
   // ここでは印（const-col）と、表の上の値の行を付けるだけ。隠すのは style.css の狭い画面の指定なので、
   // PC の見た目は変わらず、設問で強調している列（focus-col）は隠れない。ヒントの表（.hints の中）は対象にしない。
@@ -98,7 +78,6 @@
     show(false);
     button.addEventListener('click', function () {
       show(!wrap.classList.contains('show-const'));
-      markScrollable();
     });
     note.appendChild(text);
     note.appendChild(button);
@@ -107,13 +86,9 @@
 
   function setupFolding(scope) {
     all('.giji-trace-wrap', scope || document).forEach(foldConstants);
-    markScrollable();
   }
   window.TraceFold = { setup: setupFolding };
   setupFolding(document);
-  window.addEventListener('resize', markScrollable);
-  // ヒントの表：閉じている間は幅を測れないブラウザがあるので、開いたときにも調べる
-  all('.hints details').forEach(function (box) { box.addEventListener('toggle', markScrollable); });
 
   // ---- トップページ：今日の1問 ----
 
@@ -320,7 +295,6 @@
       start.hidden = on;
       prev.hidden = next.hidden = showAll.hidden = label.hidden = !on;
       rows.forEach(function (row, index) { row.hidden = on && index >= at; });
-      markScrollable();                                  // 見えている行が変わると、表の幅も変わる
       if (!on) return;
       var current = rows[at - 1];
       current.classList.add('step-now');
@@ -441,9 +415,7 @@
         show(items[(today + offset) % items.length]);
         document.getElementById('daily-label').textContent = 'もう1問';
         if (window.Kaomoji) window.Kaomoji.decorate(document.getElementById('daily-label'), 'daily');
-        markScrollable();
       });
-      markScrollable();
     }
 
     // 見出しの文字を入れ直すので、顔文字もここで付け直す（kaomoji.js が先に付けた分は上書きされる）
@@ -563,7 +535,6 @@
   function pressChip(index) {
     chips.forEach(function (chip, i) { chip.setAttribute('aria-pressed', i === index ? 'true' : 'false'); });
     applyFocus(quiz.practice[index], true);
-    markScrollable();                                    // 強調した列は、たたんであっても出る
   }
 
   // 答え合わせの共通部分。正解なら true を返す。friendly は練習形式だけ true（本番形式は顔文字なし）。
@@ -651,7 +622,6 @@
     });
     applyFocus(quiz.practice[index], false);
     updateBar();
-    markScrollable();
   }
 
   if (sheet) {
@@ -698,7 +668,6 @@
           '「' + topic + '」の擬似言語トレース練習問題を解きました（' + practice.length + '問中' + correct + '問正解）');
       }
       updateBar();
-      markScrollable();
       if (sheet) showSheet(section, index, ok);
     });
   });
@@ -721,7 +690,6 @@
       examSection.querySelector('.result').appendChild(timeNote);
       finished(examOk, '「' + topic + '」の擬似言語トレース練習問題（本番形式）' + (examOk ? 'に正解しました' : 'に挑戦しました'));
       applyFocus(quiz.exam, true);
-      markScrollable();
       focusResult(examSection, !reviewScope);
     });
   }
@@ -748,7 +716,6 @@
       if (name === mode && !timed[name]) watches[name].start(); else watches[name].pause();
     });
     try { window.localStorage.setItem('drill-mode', mode); } catch (e) { /* 保存できなくても動作に支障はない */ }
-    markScrollable();
   }
 
   all('.mode-switch .chip, .lesson-links [data-mode]', root).forEach(function (chip) {

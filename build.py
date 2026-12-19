@@ -864,7 +864,7 @@ class Builder:
             kinds = [entry["kind"] for entry in index["bundles"] if not entry.get("public_path")]
             self.render("members.html", "/members/", title="会員ページ（毎月の模試・先行公開ドリル）",
                         description="毎月追加される16問模試とバックナンバー、新しいアルゴリズムの先行公開ドリルを解ける会員ページです。",
-                        og_image=image, breadcrumbs=[home, {"name": "会員ページ", "path": "/members/"}],
+                        og_image=image, breadcrumbs=[home, {"name": "会員", "path": "/members/"}],
                         mock_name=MOCK_NAME, algo_count=algo_count, free_count=free_count,
                         mock_count=kinds.count("mock"), drill_count=kinds.count("drill"),
                         member_method=self.member_method, member_api=self.member_api)

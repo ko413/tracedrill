@@ -338,7 +338,7 @@ def test_member_pages_are_built_from_prepared_files_only(site):
     for html in (sample, page):
         assert 'id="members-app"' in html and "/static/member.js" in html and "/static/mock.js" in html
     assert 'data-sample="/members/sample.json"' in sample and "noindex" not in sample
-    assert "月額980円" in page
+    assert "月額980円" in re.sub(r"<[^>]+>", "", page)           # 数字だけ大きく見せるので、タグを除いて読む
     # 配るのは、暗号化済みのファイルと目次・鍵束・サンプルだけ
     copied = sorted(str(p.relative_to(site / "members")) for p in (site / "members").rglob("*.json"))
     expected = sorted(str(p.relative_to(members_dir)) for p in members_dir.rglob("*.json"))
@@ -451,9 +451,16 @@ def test_member_page_shows_what_members_get_now_and_counts_join_clicks(site):
         pytest.skip("site/members/ がまだありません")
     kinds = [b["kind"] for b in json.loads((members_dir / "index.json").read_text(encoding="utf-8"))["bundles"]]
     page = (site / "members" / "index.html").read_text(encoding="utf-8")
-    assert f"いま<strong>模試 {kinds.count('mock')}回分</strong>" in page
+    text = re.sub(r"<[^>]+>", "", page)
+    assert "月額980円" in text and "いつでも解約できます" not in text      # 料金は設定（site.yaml）から出す。「いつでも解約」はサイトの方式だけ
+    assert "無料のサンプル模試を解いてみる" in page and page.count("特定商取引法に基づく表記") <= 1
+    for benefit in ("毎月の新しい模試が解ける", "過去の模試もすべて解ける", "新しいドリルを先に解ける"):
+        assert benefit in page
+    assert "解約すると、支払った期間の終わりまで使えます。" in page
     table = page.split('<table class="compare">')[1].split("</table>")[0]
-    assert table.count("<tr>") == 7 and "月額980円" in table and f"いま{kinds.count('mock')}回分" in table
+    assert table.count("<tr>") == 7 and f"いま{kinds.count('mock')}回分" in table
+    drill_row = re.sub(r"\s+", "", re.search(r"<tr><th>新しいアルゴリズムのドリル</th>.*?</tr>", table).group(0))
+    assert "<td>1か月後</td><td>すぐ</td>" in drill_row
     shown = re.search(r"練習問題（(\d+)題材・(\d+)問）", table)        # 題材数と問題数は、ビルドした実際の数から出す
     assert shown and int(shown.group(1)) == len(list((site / "algo").iterdir())) and int(shown.group(2)) > 0
     assert "kaomoji" not in page and "data-kaomoji" not in page        # 会員ページに顔文字は出さない
@@ -551,9 +558,9 @@ def test_both_mode_loads_passphrase_and_plan_b_side_by_side(tmp_path, monkeypatc
                                 "api_url": "https://api.drill.example/"})
     assert html.index("/static/member.js") < html.index("/static/member-b.js") < html.index("/static/mock.js")
     assert 'data-member-api="https://api.drill.example"' in html and 'data-price="200"' in html
-    assert "月額200円" in html and "980" not in html                              # site.yaml の 980 は note の価格
+    assert "月額200円" in re.sub(r"<[^>]+>", "", html) and "980" not in html                              # site.yaml の 980 は note の価格
     assert 'data-legal-url="/tokushoho/"' in html and 'data-privacy-url="/privacy/"' in html
-    assert "data-join>入会する" in html and "会員の方：ログイン" in html           # サイトでの入会が出る（合言葉の欄は member.js が出す）
+    assert "data-join>会員になる" in html and "会員の方はメールでログイン" in html           # サイトでの入会が出る（合言葉の欄は member.js が出す）
     assert 'href="/tokushoho/"' in html and 'href="/privacy/"' in html
     assert "kaomoji.js" not in html
     for name, title in (("tokushoho", "特定商取引法に基づく表記"), ("privacy", "プライバシーポリシー")):
@@ -571,8 +578,9 @@ def test_both_mode_loads_passphrase_and_plan_b_side_by_side(tmp_path, monkeypatc
 
 def test_stripe_mode_drops_the_passphrase_module(tmp_path, monkeypatch):
     _, html = _members_page(tmp_path, monkeypatch, {"price": 980, "method": "stripe", "api_url": "https://api.drill.example"})
+    assert "いつでも解約できます" in html and "<li>過去の模試もすべて解ける</li>" in html
     assert "/static/member.js" not in html and "/static/member-b.js" in html
-    assert "data-join>入会する" in html and "合言葉" not in html and "note で会員になる" not in html
+    assert "data-join>会員になる" in html and "合言葉" not in html and "note で会員になる" not in html
 
 
 def test_plan_b_cannot_be_switched_on_without_api_url_or_legal_pages(tmp_path, monkeypatch):
@@ -881,12 +889,16 @@ def test_every_guide_page_ends_with_the_sample_mock(site):
         assert 'class="mock-cta"' not in (site / name / "index.html").read_text(encoding="utf-8")
 
 
-def test_sample_result_shows_the_member_guide_above_the_topic_table():
+def test_sample_result_puts_the_member_guide_after_the_review_rows():
+    """結果の並び：点数 → 主ボタン → 間違えた問題 → 正解した問題（閉じる）→ 会員への案内。題材別の表はない。"""
     script = (ROOT / "site" / "static" / "mock.js").read_text(encoding="utf-8")
     grade = script[script.index("function grade("):script.index("function begin(")]
-    assert grade.index("options.after()") < grade.index("breakdownNode(")
+    assert "breakdownNode" not in script and "mock-breakdown" not in script
+    order = ["mock-score", "mock-stats", "nextStepNode(", "'間違えた問題'", "review-more", "options.after()"]
+    assert [grade.index(word) for word in order] == sorted(grade.index(word) for word in order)
     upsell = script[script.index("'mock-upsell'"):script.index("会員ページを見る")]
     assert "円" not in upsell and "Kaomoji" not in upsell
+    assert "Kaomoji.say" in grade and grade.index("Kaomoji.say") < grade.index("mock-score")   # 顔文字は点数の前（会員の模試では kaomoji.js がなく出ない）
 
 
 def test_404_page_has_its_own_tab_title(site):
