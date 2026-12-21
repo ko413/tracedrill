@@ -583,6 +583,23 @@ def test_stripe_mode_drops_the_passphrase_module(tmp_path, monkeypatch):
     assert "data-join>会員になる" in html and "合言葉" not in html and "note で会員になる" not in html
 
 
+def test_stripe_mode_does_not_publish_the_passphrase_keyring(tmp_path, monkeypatch):
+    # 合言葉で開く鍵束（keyring.json と single/）は、サイトでの入会だけの方式では dist に出さない。ほかの会員向けファイルは出す
+    dist, _ = _members_page(tmp_path / "s", monkeypatch, {"price": 980, "method": "stripe", "api_url": "https://api.drill.example"}) \
+        if (tmp_path / "s").mkdir() is None else None
+    assert not (dist / "members" / "keyring.json").exists() and not (dist / "members" / "single").exists()
+    assert (dist / "members" / "index.json").exists() and (dist / "members" / "sample.json").exists()
+    assert list((dist / "members" / "data").glob("*.json"))
+    for method in ("passphrase", "both"):
+        members = {"price": 980, "method": method}
+        if method == "both":
+            members["api_url"] = "https://api.drill.example"
+        folder = tmp_path / method
+        folder.mkdir()
+        dist, _ = _members_page(folder, monkeypatch, members)
+        assert (dist / "members" / "keyring.json").exists(), method          # 合言葉の方式に戻せば、また配られる
+
+
 def test_plan_b_cannot_be_switched_on_without_api_url_or_legal_pages(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="api_url"):
         _members_page(tmp_path / "a", monkeypatch, {"method": "stripe", "api_url": ""}) if (tmp_path / "a").mkdir() is None else None

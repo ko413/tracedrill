@@ -68,6 +68,7 @@ LEGAL_PAGES = ("tokushoho", "privacy")        # 特定商取引法に基づく�
 LEGAL_SECRETS = {"%%OPERATOR_NAME%%": "LEGAL_OPERATOR_NAME", "%%CONTACT_EMAIL%%": "LEGAL_CONTACT_EMAIL"}
 LEGAL_UNFILLED = "（公開時に GitHub の秘密の値から入ります）"
 MEMBERS_DIR = ROOT / "site" / "members"      # 暗号化済みの会員向けファイル（tools/members.py が作る）
+PASSPHRASE_ONLY = ("keyring.json", "single")      # site/members/ のうち、合言葉の方式でだけ使うもの
 MOCK_NAME = "アルゴリズム16問模試（トレース中心）"
 
 
@@ -844,7 +845,12 @@ class Builder:
         home = {"name": "トップ", "path": "/"}
         target = self.out / "members"
         for source in sorted(MEMBERS_DIR.rglob("*.json")):
-            copy_to = target / source.relative_to(MEMBERS_DIR)
+            relative = source.relative_to(MEMBERS_DIR)
+            # サイトでの入会だけの方式では、合言葉で開く鍵束（全部の模試の鍵が入っている）を公開しない。
+            # リポジトリのファイルは変えない。合言葉の方式（passphrase・both）に戻せば、また配られる。
+            if self.member_method == "stripe" and relative.parts[0] in PASSPHRASE_ONLY:
+                continue
+            copy_to = target / relative
             copy_to.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(source, copy_to)
         has_sample = (MEMBERS_DIR / "sample.json").exists()
