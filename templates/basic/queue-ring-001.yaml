@@ -1,0 +1,63 @@
+id: queue-ring-001
+title: 配列を輪のように使うキュー
+level: 3
+access: free
+pace: standard
+tags: [キュー, 大域変数, 手続, 配列, mod]
+array_base: 1
+description: 大域の配列 queue と変数 head、tail でキューを表す。手続 enqueue は値を末尾に入れ、関数 dequeue は先頭の値を取り出して返す。配列の末尾まで使ったら、先頭に戻って使う。配列の要素番号は 1 から始まる。
+
+params:
+  a: {type: int, range: [1, 9]}
+  b: {type: int, range: [1, 9]}
+  c: {type: int, range: [1, 9]}
+  d: {type: int, range: [1, 9]}
+
+constraints:
+  - "${a} ≠ ${b} and ${a} ≠ ${c} and ${a} ≠ ${d}"
+  - "${b} ≠ ${c} and ${b} ≠ ${d} and ${c} ≠ ${d}"
+
+source: |
+  大域: 整数型の配列: queue ← {3 個の 0}
+  大域: 整数型: head ← 1
+  大域: 整数型: tail ← 1
+
+  ○enqueue(整数型: x)
+    queue[tail] ← x   // @put
+    tail ← tail mod queueの要素数 ＋ 1   // @tail
+
+  ○整数型: dequeue()
+    整数型: v ← queue[head]
+    head ← head mod queueの要素数 ＋ 1   // @head
+    return v
+
+  ○整数型: test()
+    整数型: r
+    enqueue(${a})
+    enqueue(${b})
+    r ← dequeue()
+    enqueue(${c})
+    enqueue(${d})
+    r ← dequeue()
+    r ← r × 10 ＋ dequeue()
+    return r
+
+call: "test()"
+
+questions:
+  - {type: return_value}
+  - {type: var_at_line, line: put, var: queue, pass: last}
+  - {type: var_at_line, line: tail, var: tail, pass: random}
+  - {type: var_at_line, line: head, var: head, pass: random, weight: 0.5}
+  - type: fill_blank
+    blank: "tail mod queueの要素数 ＋ 1"
+    distractors:
+      - "tail ＋ 1"
+      - "(tail ＋ 1) mod queueの要素数"
+      - "tail mod queueの要素数"
+      - "head ＋ 1"
+      - "tail mod (queueの要素数 ＋ 1)"
+
+explanation: |
+  キューは「先に入れた値から先に取り出す」入れ物です。head は次に取り出す位置、tail は次に入れる位置です。
+  要素番号 3 の次は 1 に戻ります（3 mod 3 ＋ 1 ＝ 1）。4 つ目の値 ${d} は、取り出し済みの要素番号 1 に入ります。戻り値は ${result} です。

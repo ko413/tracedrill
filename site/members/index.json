@@ -1,7 +1,31 @@
 {
  "version": 1,
- "updated": "2026-11",
+ "updated": "2026-12",
  "bundles": [
+  {
+   "id": "mock-003",
+   "kind": "mock",
+   "title": "第3回 アルゴリズム16問模試（トレース中心）",
+   "issued": "2026-12",
+   "count": 16,
+   "minutes": 80
+  },
+  {
+   "id": "early-list-traverse-001",
+   "kind": "drill",
+   "title": "先行公開：配列で表したリストをたどる",
+   "issued": "2026-12",
+   "count": 10,
+   "minutes": 0
+  },
+  {
+   "id": "early-list-insert-001",
+   "kind": "drill",
+   "title": "先行公開：配列で表したリストへの挿入",
+   "issued": "2026-12",
+   "count": 10,
+   "minutes": 0
+  },
   {
    "id": "mock-002",
    "kind": "mock",
@@ -24,7 +48,8 @@
    "title": "先行公開：配列を輪のように使うキュー",
    "issued": "2026-11",
    "count": 10,
-   "minutes": 0
+   "minutes": 0,
+   "public_path": "/algo/queue-ring-001/"
   },
   {
    "id": "early-bracket-match-001",
@@ -32,7 +57,8 @@
    "title": "先行公開：スタックでかっこの対応を調べる",
    "issued": "2026-11",
    "count": 10,
-   "minutes": 0
+   "minutes": 0,
+   "public_path": "/algo/bracket-match-001/"
   }
  ]
 }

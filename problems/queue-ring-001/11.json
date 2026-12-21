@@ -1,0 +1,1222 @@
+{
+ "version": 1,
+ "template_id": "queue-ring-001",
+ "number": 11,
+ "seed": 11,
+ "description": "大域の配列 queue と変数 head、tail でキューを表す。手続 enqueue は値を末尾に入れ、関数 dequeue は先頭の値を取り出して返す。配列の末尾まで使ったら、先頭に戻って使う。配列の要素番号は 1 から始まる。",
+ "call": "test()",
+ "source": "大域: 整数型の配列: queue ← {3 個の 0}\n大域: 整数型: head ← 1\n大域: 整数型: tail ← 1\n\n○enqueue(整数型: x)\n  queue[tail] ← x\n  tail ← tail mod queueの要素数 ＋ 1\n\n○整数型: dequeue()\n  整数型: v ← queue[head]\n  head ← head mod queueの要素数 ＋ 1\n  return v\n\n○整数型: test()\n  整数型: r\n  enqueue(9)\n  enqueue(2)\n  r ← dequeue()\n  enqueue(8)\n  enqueue(6)\n  r ← dequeue()\n  r ← r × 10 ＋ dequeue()\n  return r",
+ "explanation": "キューは「先に入れた値から先に取り出す」入れ物です。head は次に取り出す位置、tail は次に入れる位置です。\n要素番号 3 の次は 1 に戻ります（3 mod 3 ＋ 1 ＝ 1）。4 つ目の値 6 は、取り出し済みの要素番号 1 に入ります。戻り値は 28 です。",
+ "practice": {
+  "source": "大域: 整数型の配列: queue ← {3 個の 0}\n大域: 整数型: head ← 1\n大域: 整数型: tail ← 1\n\n○enqueue(整数型: x)\n  queue[tail] ← x\n  tail ← ［　ａ　］\n\n○整数型: dequeue()\n  整数型: v ← queue[head]\n  head ← head mod queueの要素数 ＋ 1\n  return v\n\n○整数型: test()\n  整数型: r\n  enqueue(9)\n  enqueue(2)\n  r ← dequeue()\n  enqueue(8)\n  enqueue(6)\n  r ← dequeue()\n  r ← r × 10 ＋ dequeue()\n  return r",
+  "questions": [
+   {
+    "type": "fill_blank",
+    "prompt": "test() を呼び出すと戻り値は 28 になる。プログラム中の ［　ａ　］ に入れる正しい答えはどれか。",
+    "choices": [
+     {
+      "label": "ア",
+      "text": "tail mod queueの要素数 ＋ 1"
+     },
+     {
+      "label": "イ",
+      "text": "(tail ＋ 1) mod queueの要素数"
+     },
+     {
+      "label": "ウ",
+      "text": "tail mod queueの要素数"
+     },
+     {
+      "label": "エ",
+      "text": "tail mod (queueの要素数 ＋ 1)"
+     }
+    ],
+    "answer": "tail mod queueの要素数 ＋ 1",
+    "answer_label": "ア",
+    "explain": [
+     "それぞれの選択肢を空欄に入れて、実際に動かした結果は次のとおりです。",
+     "「tail mod queueの要素数 ＋ 1」→ 戻り値は 28（正解）",
+     "「(tail ＋ 1) mod queueの要素数」→ 途中で止まる（配列の範囲外です（要素番号 0、要素数 3））",
+     "「tail mod queueの要素数」→ 戻り値は 0",
+     "「tail mod (queueの要素数 ＋ 1)」→ 戻り値は 0"
+    ],
+    "focus": {
+     "line": 7,
+     "variable": null,
+     "step": null,
+     "showLineBefore": false
+    }
+   },
+   {
+    "type": "var_at_line",
+    "prompt": "6行目を4回目に実行した直後の、変数 queue の値はどれか。",
+    "choices": [
+     {
+      "label": "ア",
+      "text": "{9, 2, 8}"
+     },
+     {
+      "label": "イ",
+      "text": "{6, 2, 8}"
+     },
+     {
+      "label": "ウ",
+      "text": "{9, 2, 0}"
+     },
+     {
+      "label": "エ",
+      "text": "{6, 8, 2}"
+     }
+    ],
+    "answer": "{6, 2, 8}",
+    "answer_label": "イ",
+    "explain": [
+     "6行目は全部で4回実行されます。",
+     "実行した直後の queue は、順に {9, 0, 0} → {9, 2, 0} → {9, 2, 8} → {6, 2, 8} です。",
+     "4回目の直後なので、答えは {6, 2, 8} です。"
+    ],
+    "focus": {
+     "line": 6,
+     "variable": "queue",
+     "step": 18,
+     "showLineBefore": true
+    }
+   },
+   {
+    "type": "var_at_line",
+    "prompt": "7行目を2回目に実行した直後の、変数 tail の値はどれか。",
+    "choices": [
+     {
+      "label": "ア",
+      "text": "1"
+     },
+     {
+      "label": "イ",
+      "text": "2"
+     },
+     {
+      "label": "ウ",
+      "text": "3"
+     },
+     {
+      "label": "エ",
+      "text": "4"
+     }
+    ],
+    "answer": "3",
+    "answer_label": "ウ",
+    "explain": [
+     "7行目は全部で4回実行されます。",
+     "実行した直後の tail は、順に 2 → 3 → 1 → 2 です。",
+     "2回目の直後なので、答えは 3 です。"
+    ],
+    "focus": {
+     "line": 7,
+     "variable": "tail",
+     "step": 9,
+     "showLineBefore": true
+    }
+   },
+   {
+    "type": "var_at_line",
+    "prompt": "11行目を3回目に実行した直後の、変数 head の値はどれか。",
+    "choices": [
+     {
+      "label": "ア",
+      "text": "1"
+     },
+     {
+      "label": "イ",
+      "text": "2"
+     },
+     {
+      "label": "ウ",
+      "text": "3"
+     },
+     {
+      "label": "エ",
+      "text": "8"
+     }
+    ],
+    "answer": "1",
+    "answer_label": "ア",
+    "explain": [
+     "11行目は全部で3回実行されます。",
+     "実行した直後の head は、順に 2 → 3 → 1 です。",
+     "3回目の直後なので、答えは 1 です。"
+    ],
+    "focus": {
+     "line": 11,
+     "variable": "head",
+     "step": 26,
+     "showLineBefore": true
+    }
+   }
+  ]
+ },
+ "exam": {
+  "form": "program_blank",
+  "lead": "次のプログラム中の［　ａ　］に入れる正しい答えを，解答群の中から選べ。",
+  "body": [
+   "大域の配列 queue と変数 head，tail でキューを表す。手続 enqueue は値を末尾に入れ，関数 dequeue は先頭の値を取り出して返す。配列の末尾まで使ったら，先頭に戻って使う。配列の要素番号は 1 から始まる。",
+   "関数 test を test() として呼び出すと，戻り値は 28 となる。"
+  ],
+  "blanks": [
+   "ａ"
+  ],
+  "choices": [
+   {
+    "label": "ア",
+    "texts": [
+     "tail mod queueの要素数 ＋ 1"
+    ]
+   },
+   {
+    "label": "イ",
+    "texts": [
+     "(tail ＋ 1) mod queueの要素数"
+    ]
+   },
+   {
+    "label": "ウ",
+    "texts": [
+     "tail ＋ 1"
+    ]
+   },
+   {
+    "label": "エ",
+    "texts": [
+     "tail mod queueの要素数"
+    ]
+   },
+   {
+    "label": "オ",
+    "texts": [
+     "head ＋ 1"
+    ]
+   },
+   {
+    "label": "カ",
+    "texts": [
+     "tail mod (queueの要素数 ＋ 1)"
+    ]
+   }
+  ],
+  "answer_label": "ア",
+  "answer_text": "tail mod queueの要素数 ＋ 1",
+  "explain": [
+   "それぞれの選択肢を空欄に入れて，実際に動かした結果は次のとおりです。",
+   "「tail mod queueの要素数 ＋ 1」→ 戻り値は 28（正解）",
+   "「(tail ＋ 1) mod queueの要素数」→ 途中で止まる（配列の範囲外です（要素番号 0、要素数 3））",
+   "「tail ＋ 1」→ 途中で止まる（配列の範囲外です（要素番号 4、要素数 3））",
+   "「tail mod queueの要素数」→ 戻り値は 0",
+   "「head ＋ 1」→ 戻り値は 86",
+   "「tail mod (queueの要素数 ＋ 1)」→ 戻り値は 0"
+  ],
+  "source": "大域: 整数型の配列: queue ← {3 個の 0}\n大域: 整数型: head ← 1\n大域: 整数型: tail ← 1\n\n○enqueue(整数型: x)\n  queue[tail] ← x\n  tail ← ［　ａ　］\n\n○整数型: dequeue()\n  整数型: v ← queue[head]\n  head ← head mod queueの要素数 ＋ 1\n  return v\n\n○整数型: test()\n  整数型: r\n  enqueue(9)\n  enqueue(2)\n  r ← dequeue()\n  enqueue(8)\n  enqueue(6)\n  r ← dequeue()\n  r ← r × 10 ＋ dequeue()\n  return r",
+  "markers": {},
+  "focus": {
+   "line": 7,
+   "variable": null,
+   "step": null
+  }
+ },
+ "trace": {
+  "names": [
+   "queue",
+   "head",
+   "tail",
+   "r",
+   "x",
+   "v"
+  ],
+  "rows": [
+   {
+    "index": 1,
+    "line": 1,
+    "what": "宣言",
+    "proc": "(main)",
+    "depth": 0,
+    "cells": {
+     "queue": [
+      "{0, 0, 0}",
+      true
+     ],
+     "head": [
+      "",
+      false
+     ],
+     "tail": [
+      "",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 2,
+    "line": 2,
+    "what": "宣言",
+    "proc": "(main)",
+    "depth": 0,
+    "cells": {
+     "queue": [
+      "{0, 0, 0}",
+      false
+     ],
+     "head": [
+      "1",
+      true
+     ],
+     "tail": [
+      "",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 3,
+    "line": 3,
+    "what": "宣言",
+    "proc": "(main)",
+    "depth": 0,
+    "cells": {
+     "queue": [
+      "{0, 0, 0}",
+      false
+     ],
+     "head": [
+      "1",
+      false
+     ],
+     "tail": [
+      "1",
+      true
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 4,
+    "line": 15,
+    "what": "宣言",
+    "proc": "test",
+    "depth": 1,
+    "cells": {
+     "queue": [
+      "{0, 0, 0}",
+      true
+     ],
+     "head": [
+      "1",
+      true
+     ],
+     "tail": [
+      "1",
+      true
+     ],
+     "r": [
+      "未定義",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 5,
+    "line": 6,
+    "what": "代入",
+    "proc": "enqueue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{9, 0, 0}",
+      true
+     ],
+     "head": [
+      "1",
+      true
+     ],
+     "tail": [
+      "1",
+      true
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "9",
+      true
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 6,
+    "line": 7,
+    "what": "代入",
+    "proc": "enqueue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{9, 0, 0}",
+      false
+     ],
+     "head": [
+      "1",
+      false
+     ],
+     "tail": [
+      "2",
+      true
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "9",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 7,
+    "line": 16,
+    "what": "呼出し",
+    "proc": "test",
+    "depth": 1,
+    "cells": {
+     "queue": [
+      "{9, 0, 0}",
+      true
+     ],
+     "head": [
+      "1",
+      false
+     ],
+     "tail": [
+      "2",
+      true
+     ],
+     "r": [
+      "未定義",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 8,
+    "line": 6,
+    "what": "代入",
+    "proc": "enqueue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{9, 2, 0}",
+      true
+     ],
+     "head": [
+      "1",
+      false
+     ],
+     "tail": [
+      "2",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "2",
+      true
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 9,
+    "line": 7,
+    "what": "代入",
+    "proc": "enqueue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{9, 2, 0}",
+      false
+     ],
+     "head": [
+      "1",
+      false
+     ],
+     "tail": [
+      "3",
+      true
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "2",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 10,
+    "line": 17,
+    "what": "呼出し",
+    "proc": "test",
+    "depth": 1,
+    "cells": {
+     "queue": [
+      "{9, 2, 0}",
+      true
+     ],
+     "head": [
+      "1",
+      false
+     ],
+     "tail": [
+      "3",
+      true
+     ],
+     "r": [
+      "未定義",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 11,
+    "line": 10,
+    "what": "宣言",
+    "proc": "dequeue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{9, 2, 0}",
+      true
+     ],
+     "head": [
+      "1",
+      true
+     ],
+     "tail": [
+      "3",
+      true
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "9",
+      true
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 12,
+    "line": 11,
+    "what": "代入",
+    "proc": "dequeue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{9, 2, 0}",
+      false
+     ],
+     "head": [
+      "2",
+      true
+     ],
+     "tail": [
+      "3",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "9",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 13,
+    "line": 12,
+    "what": "戻る（9）",
+    "proc": "dequeue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{9, 2, 0}",
+      false
+     ],
+     "head": [
+      "2",
+      false
+     ],
+     "tail": [
+      "3",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "9",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 14,
+    "line": 18,
+    "what": "代入",
+    "proc": "test",
+    "depth": 1,
+    "cells": {
+     "queue": [
+      "{9, 2, 0}",
+      false
+     ],
+     "head": [
+      "2",
+      true
+     ],
+     "tail": [
+      "3",
+      false
+     ],
+     "r": [
+      "9",
+      true
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 15,
+    "line": 6,
+    "what": "代入",
+    "proc": "enqueue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{9, 2, 8}",
+      true
+     ],
+     "head": [
+      "2",
+      true
+     ],
+     "tail": [
+      "3",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "8",
+      true
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 16,
+    "line": 7,
+    "what": "代入",
+    "proc": "enqueue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{9, 2, 8}",
+      false
+     ],
+     "head": [
+      "2",
+      false
+     ],
+     "tail": [
+      "1",
+      true
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "8",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 17,
+    "line": 19,
+    "what": "呼出し",
+    "proc": "test",
+    "depth": 1,
+    "cells": {
+     "queue": [
+      "{9, 2, 8}",
+      true
+     ],
+     "head": [
+      "2",
+      false
+     ],
+     "tail": [
+      "1",
+      true
+     ],
+     "r": [
+      "9",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 18,
+    "line": 6,
+    "what": "代入",
+    "proc": "enqueue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      true
+     ],
+     "head": [
+      "2",
+      false
+     ],
+     "tail": [
+      "1",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "6",
+      true
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 19,
+    "line": 7,
+    "what": "代入",
+    "proc": "enqueue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      false
+     ],
+     "head": [
+      "2",
+      false
+     ],
+     "tail": [
+      "2",
+      true
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "6",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 20,
+    "line": 20,
+    "what": "呼出し",
+    "proc": "test",
+    "depth": 1,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      true
+     ],
+     "head": [
+      "2",
+      false
+     ],
+     "tail": [
+      "2",
+      true
+     ],
+     "r": [
+      "9",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 21,
+    "line": 10,
+    "what": "宣言",
+    "proc": "dequeue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      true
+     ],
+     "head": [
+      "2",
+      false
+     ],
+     "tail": [
+      "2",
+      true
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "2",
+      true
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 22,
+    "line": 11,
+    "what": "代入",
+    "proc": "dequeue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      false
+     ],
+     "head": [
+      "3",
+      true
+     ],
+     "tail": [
+      "2",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "2",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 23,
+    "line": 12,
+    "what": "戻る（2）",
+    "proc": "dequeue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      false
+     ],
+     "head": [
+      "3",
+      false
+     ],
+     "tail": [
+      "2",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "2",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 24,
+    "line": 21,
+    "what": "代入",
+    "proc": "test",
+    "depth": 1,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      false
+     ],
+     "head": [
+      "3",
+      true
+     ],
+     "tail": [
+      "2",
+      false
+     ],
+     "r": [
+      "2",
+      true
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 25,
+    "line": 10,
+    "what": "宣言",
+    "proc": "dequeue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      false
+     ],
+     "head": [
+      "3",
+      false
+     ],
+     "tail": [
+      "2",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "8",
+      true
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 26,
+    "line": 11,
+    "what": "代入",
+    "proc": "dequeue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      false
+     ],
+     "head": [
+      "1",
+      true
+     ],
+     "tail": [
+      "2",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "8",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 27,
+    "line": 12,
+    "what": "戻る（8）",
+    "proc": "dequeue",
+    "depth": 2,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      false
+     ],
+     "head": [
+      "1",
+      false
+     ],
+     "tail": [
+      "2",
+      false
+     ],
+     "r": [
+      "",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "8",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 28,
+    "line": 22,
+    "what": "代入",
+    "proc": "test",
+    "depth": 1,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      false
+     ],
+     "head": [
+      "1",
+      true
+     ],
+     "tail": [
+      "2",
+      false
+     ],
+     "r": [
+      "28",
+      true
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   },
+   {
+    "index": 29,
+    "line": 23,
+    "what": "戻る（28）",
+    "proc": "test",
+    "depth": 1,
+    "cells": {
+     "queue": [
+      "{6, 2, 8}",
+      false
+     ],
+     "head": [
+      "1",
+      false
+     ],
+     "tail": [
+      "2",
+      false
+     ],
+     "r": [
+      "28",
+      false
+     ],
+     "x": [
+      "",
+      false
+     ],
+     "v": [
+      "",
+      false
+     ]
+    },
+    "mark": ""
+   }
+  ]
+ }
+}
