@@ -9,6 +9,7 @@ import shutil
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -71,6 +72,35 @@ def test_gives_up_after_the_waiting_time_and_names_the_files(tmp_path):
 
 def test_actions_status_is_skipped_without_gh():
     assert tool.actions_status(which=lambda name: None) is None
+
+
+def test_only_the_keys_url_of_the_api_is_let_through_and_only_for_stripe():
+    stripe = {"members": {"method": "stripe", "api_url": "https://api.example.com/"}}
+    assert tool.keys_url_of(stripe) == "https://api.example.com/keys"
+    assert tool.keys_url_of({"members": {"method": "passphrase", "api_url": "https://api.example.com"}}) == ""
+    assert tool.keys_url_of({"members": {"method": "stripe"}}) == ""
+    assert tool.keys_url_of({}) == ""
+
+    class Route:
+        def __init__(self, url, method="GET"):
+            self.request = SimpleNamespace(url=url, method=method)
+            self.aborted = False
+        def abort(self):
+            self.aborted = True
+        def fetch(self):
+            return SimpleNamespace(status=200, headers={}, body=lambda: b"{}")
+        def fulfill(self, **kwargs):
+            pass
+
+    network = tool.Network("https://site.example", 0, "https://api.example.com/keys")
+    for url, method, blocked in (("https://api.example.com/keys", "GET", False),
+                                 ("https://api.example.com/keys", "POST", True),
+                                 ("https://api.example.com/login", "GET", True),
+                                 ("https://api.example.com/portal", "GET", True),
+                                 ("https://static.cloudflareinsights.com/beacon.min.js", "GET", True)):
+        route = Route(url, method)
+        network.handle(route)
+        assert route.aborted is blocked, (url, method)
 
 
 # ---- 手元のページで、ひととおり動かす ----

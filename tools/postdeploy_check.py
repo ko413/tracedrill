@@ -12,6 +12,7 @@
 
 公開サイトに負荷をかけないように、通信は間をあけ、同じファイルは1回だけ取りに行く。
 サイト以外への通信（アクセス計測の Cloudflare Web Analytics など）はすべて止める。
+ただし、会員の方式が stripe のときだけ、api_url の /keys を GET で読む（会員ページの入口に必要。状態は変わらない）。
 合言葉は使わない。private/ は読まない。
 
 準備（手元で1回だけ。GitHub Actions では使わない）:
@@ -175,14 +176,20 @@ def watched_files(site: Path, pages: dict) -> list:
 class Network:
     """ブラウザの通信を1か所に集める。サイト以外への通信は止め、同じアドレスは1回だけ取りに行く。"""
 
-    def __init__(self, base: str, pause: float):
+    def __init__(self, base: str, pause: float, keys_url: str = ""):
         self.base, self.pause = base, pause
+        self.keys_url = keys_url        # 通してよいサイト以外のアドレス（GET の /keys だけ）。なければ空
         self.cache: dict = {}
         self.blocked: set = set()
 
+    def signed_out(self, url: str, status: int) -> bool:
+        return bool(self.keys_url) and url.split("?")[0] == self.keys_url and status in (401, 403)
+
     def handle(self, route) -> None:
         url = route.request.url
-        if not url.startswith(self.base + "/") or "/cdn-cgi/" in url or route.request.method != "GET":
+        own = url.startswith(self.base + "/") and "/cdn-cgi/" not in url
+        keys = bool(self.keys_url) and url.split("?")[0] == self.keys_url
+        if not (own or keys) or route.request.method != "GET":
             self.blocked.add(urlsplit(url).netloc + ("/cdn-cgi/" if "/cdn-cgi/" in url else ""))
             route.abort()
             return
@@ -226,6 +233,8 @@ class Context:
         self.page.on("pageerror", lambda error: errors.append(f"スクリプトのエラー: {error}"))
 
         def bad_response(response):
+            if self.network.signed_out(response.url, response.status):     # ログインしていない /keys の 401・403 は正常
+                return
             if response.status >= 400 and response.request.resource_type != "document":
                 errors.append(f"読み込めない: {response.status} {urlsplit(response.url).path}")
         self.page.on("response", bad_response)
@@ -438,6 +447,14 @@ def report(results: list) -> int:
     return 1 if failed else 0
 
 
+def keys_url_of(config: dict) -> str:
+    """会員の方式が stripe のときの、鍵を読むアドレス。合言葉の方式なら空（サイト以外へは出ない）。"""
+    members = config.get("members") or {}
+    if members.get("method") != "stripe" or not members.get("api_url"):
+        return ""
+    return str(members["api_url"]).rstrip("/") + "/keys"
+
+
 def main(argv: list | None = None) -> int:
     config = yaml.safe_load((ROOT / "site.yaml").read_text(encoding="utf-8"))
     parser = argparse.ArgumentParser(description="push のあとの公開サイトの確認")
@@ -483,7 +500,7 @@ def main(argv: list | None = None) -> int:
             print("GitHub Actions の結果は調べられませんでした（gh が使えないので飛ばします）")
 
         shots = Path(args.shots) if args.shots else Path("/tmp") / f"tracedrill-postdeploy-{time.strftime('%Y%m%d-%H%M%S')}"
-        network = Network(base, args.pause)
+        network = Network(base, args.pause, keys_url_of(config))
         check_in_browsers(browsers, network, site, pages, shots, results)
         print(f"止めた通信（アクセス計測など）: {'、'.join(sorted(network.blocked)) or 'なし'}")
     return report(results)

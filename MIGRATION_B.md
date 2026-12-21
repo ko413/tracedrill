@@ -150,6 +150,7 @@ python tools/sandbox_build.py
 python -m http.server 8000 -d dist/sandbox
 ```
 `sandbox_build.py` は `site.yaml` を変えずに、入会できる版を `dist/sandbox/` に作ります（表記のページは下書きを表示します）。
+`preflight` などのビルドのあとは `dist/sandbox/` が消えるので、そのたびに `sandbox_build.py` からやり直します（`http.server` も起動し直し）。
 
 ブラウザで **http://localhost:8000/members/** を開きます（`127.0.0.1` ではなく `localhost`。違うとログインが保てません）。
 
@@ -274,8 +275,8 @@ npx wrangler kv namespace create MEMBERS
 1. 表示された `id` を `worker/wrangler.toml` の `【KV の id】` に入れる。
 2. Stripe の**本番環境**で A-2 の 3〜5 と同じ設定をし、本番の価格 ID を `worker/wrangler.toml` の `【Stripe の価格 ID（price_…）】` に入れる。
 3. `worker/wrangler.toml` の最後の3行（`[[routes]]`、`pattern`、`custom_domain`）の「# 」を外す。
-4. Stripe の本番で**制限付きキー**を作る：「開発者」→「API キー」→「制限付きのキーを作成」。権限は Checkout Sessions（書き込み）、
-   Customers（読み取り）、Subscriptions（読み取り）、Customer portal（書き込み）（※権限の名前は未確認。足りないと決済ページが開きません）。
+4. Stripe の本番で**制限付きキー**を作る：「開発者」→「API キー」→「Create a secret key」→「Building your own integration」→「Custom permissions」。
+   権限は「Checkout Sessions（Write）」「Customer Portal（Write）」「Customers（Read）」「Subscriptions（Read）」の4つ（足りないと決済ページが開きません）。
 5. 置いて、秘密の値を入れる。**1行ずつ**実行し、値は聞かれてから貼ります（コマンドの中に書かない）。
 ```
 npx wrangler deploy
@@ -287,7 +288,7 @@ npx wrangler secret put STRIPE_SECRET_KEY
 npx wrangler secret put MAIL_API_KEY
 ```
 `MAIL_API_KEY` は、本番用のキーを Resend で作り直して入れます。
-6. Stripe 本番の「開発者」→「Webhook」→「送信先を追加」（※画面名は未確認）。URL は `https://api.tracedrill.com/webhook`。イベント：
+6. Stripe 本番の「開発者」→「Webhook」→「Add destination」→「Your account」→ Snapshot →（API version を選ぶ）→ イベントを検索して選ぶ。URL は `https://api.tracedrill.com/webhook`。イベント：
    `checkout.session.completed`、`checkout.session.async_payment_succeeded`、`customer.subscription.created`、`customer.subscription.updated`、
    `customer.subscription.deleted`、`invoice.paid`、`invoice.payment_succeeded`、`invoice.payment_failed`。表示された署名の値を登録します。
 ```
@@ -341,8 +342,8 @@ cd ~/giji-trainer
 ## 返金の依頼が来たら
 
 1. Stripe の「顧客」でメールアドレスを検索し、**初めての入会の、最初の支払い**であること、次の更新日の前であることを確かめる。
-2. その支払いを「返金」する。
-3. 同じ顧客のサブスクリプションを「**今すぐ**キャンセル」する（返金だけでは、利用も次の請求も止まりません）。
+2. 同じ顧客の「Subscriptions」で、そのサブスクリプションの「Cancel subscription」→「Immediately」を選び、「Refund last payment」にチェックを入れて確定する。
+   解約と返金が1回で済みます（返金だけでは、利用も次の請求も止まらないので、必ず解約と一緒に行います）。
 
 2か月目以降の支払いの返金依頼は、自分の都合の場合はお断りします（解約すれば次の更新から請求されないことを案内する）。
 
