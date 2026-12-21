@@ -7,14 +7,14 @@ compatibility_date = "2026-11-01"
 
 [[kv_namespaces]]
 binding = "MEMBERS"
-id = "【KV の id】"
+id = "0c4ac0152d09443eb8f86f2198cb52ed"
 
 [vars]
 SITE_URL = "https://tracedrill.com"
 MAIL_FROM = "擬似言語トレースドリル <login@tracedrill.com>"
-PLANS = '{"member": {"price": "【Stripe の価格 ID（price_…）】", "mode": "subscription"}}'
+PLANS = '{"member": {"price": "price_1UoJkmAT9N9LPE4HQ4xFHyeD", "mode": "subscription"}}'
 
 # 公開するとき（MIGRATION_B.md の E）に、下の3行の「# 」を外す。それまでは、どのドメインにも公開されない
-# [[routes]]
-# pattern = "api.tracedrill.com"
-# custom_domain = true
+[[routes]]
+pattern = "api.tracedrill.com"
+custom_domain = true
