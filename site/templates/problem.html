@@ -64,7 +64,7 @@
     <label><input type="radio" name="p{{ question_index }}-{{ q.key }}" value="{{ choice.label }}"> <b>{{ choice.label }}</b>　<span>{{ choice.text }}</span></label>
     {% endfor %}
   </fieldset>
-  <div class="answer-bar"><button type="button" class="button answer-button" disabled>解答する</button></div>
+  <div class="answer-bar"><button type="button" class="button answer-button" disabled>解答する</button><button type="button" class="button bar-continue" hidden>続ける</button></div>
   <div class="result after-answer" id="result-{{ loop.index0 }}" aria-live="polite">
     <p class="verdict"></p>
     <p class="answer-line"><strong>正解：{{ q.answer_label }}　{{ q.answer }}</strong></p>
@@ -108,6 +108,7 @@
   <button type="button" class="button sheet-next" id="sheet-next">続ける</button>
   <a class="button sheet-go" id="sheet-go" href="{% if next_path %}{{ url(next_path) }}{% else %}{{ url(end_path) }}{% endif %}" hidden>続ける</a>
   <a class="sheet-explain" id="sheet-explain" href="#result-0">解説を見る</a>
+  <button type="button" class="sheet-close" id="sheet-close" aria-label="閉じる">×</button>
 </div>
 </section>
 

@@ -12,6 +12,7 @@
     <li>新しいドリルを先に解ける</li>
   </ul>
   {% if member_api %}<p class="page-cta"><a class="button" href="#member-status" data-join>会員になる</a></p>
+  <p class="note" id="join-note" aria-live="polite"></p>
   <p class="page-cta"><a class="chip" href="#member-status">会員の方はメールでログイン</a></p>
   {% else %}<p class="page-cta">{% if site.members.note_url %}<a class="button" href="{{ site.members.note_url }}" target="_blank" rel="noopener" data-join>会員になる</a>{% endif %}</p>
   <p class="page-cta"><a class="chip" href="#member-status">会員の方：合言葉を入力</a></p>{% endif %}

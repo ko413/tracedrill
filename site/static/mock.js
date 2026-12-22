@@ -453,6 +453,8 @@
     }, []));
   }
 
+  var CHECKOUT_FAILED = '決済ページを開けませんでした。少し待って、もう一度お試しください。';
+
   function billingJoinNode(price) {
     var button = el('button', { type: 'button', 'class': 'button', text: 'サイトで入会する（月額' + price + '円）' });
     var note = el('p', { 'class': 'note', 'aria-live': 'polite', text: '' });
@@ -465,7 +467,7 @@
       countStep('join');
       window.MemberBilling.checkout().catch(function () {
         button.disabled = false;
-        note.textContent = '決済ページを開けませんでした。少し待って、もう一度お試しください。';
+        note.textContent = CHECKOUT_FAILED;
       });
     });
     return el('div', { 'class': 'member-join' }, [billingTerms(price), links, button, note]);
@@ -609,7 +611,27 @@
   }
   // HTML に書いてある入会ボタン（会員ページの上部）も、押した回数を数える
   Array.prototype.forEach.call(document.querySelectorAll('[data-join]'), function (link) {
-    link.addEventListener('click', function () { countStep('join'); });
+    link.addEventListener('click', function (event) {
+      countStep('join');
+      // サイトでの入会（Stripe）のときは、上の「会員になる」からそのまま決済ページへ進む
+      var billing = window.MemberBilling;
+      if (!billing || link.getAttribute('href') !== '#member-status' || link.getAttribute('aria-disabled') === 'true') {
+        if (link.getAttribute('aria-disabled') === 'true') event.preventDefault();
+        return;
+      }
+      var st = billing.status();
+      if (st.signedIn && ['past_due', 'unpaid', 'incomplete'].indexOf(st.state) >= 0) return;   // 支払いの確認待ちの人は、下の案内へ（二重の契約を防ぐ）
+      event.preventDefault();
+      var label = link.textContent, note = document.getElementById('join-note');
+      link.setAttribute('aria-disabled', 'true');
+      link.textContent = '決済ページを開いています…';
+      if (note) note.textContent = '';
+      billing.checkout().catch(function () {
+        link.removeAttribute('aria-disabled');
+        link.textContent = label;
+        if (note) note.textContent = CHECKOUT_FAILED;
+      });
+    });
   });
   if (samplePath) samplePage(); else membersPage();
 })();

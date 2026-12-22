@@ -354,9 +354,44 @@
   }
 
   // 答えたあとに下から出る帯の中身（問題ページと「今日の1問」で共通）
-  function fillSheet(ok, answerLine) {
+  // 閉じ方は3つ：右上の ×、帯の外（透明な覆いを押す。下のリンクや選択肢には届かない）、Esc。
+  // 閉じたあとの画面は、呼び出し側が onDismiss で決める。
+  var sheetScrim = null, sheetDismissed = null;
+
+  function sheetWire() {
+    var el = document.getElementById('lesson-sheet');
+    var close = document.getElementById('sheet-close');
+    if (!el || !close) return;
+    sheetScrim = document.createElement('div');
+    sheetScrim.className = 'sheet-scrim';
+    sheetScrim.setAttribute('aria-hidden', 'true');
+    sheetScrim.hidden = true;
+    document.body.appendChild(sheetScrim);
+    function dismiss() {
+      if (el.hidden) return;
+      el.hidden = true;
+      sheetScrim.hidden = true;
+      if (sheetDismissed) sheetDismissed();
+    }
+    close.addEventListener('click', dismiss);
+    sheetScrim.addEventListener('click', dismiss);
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !el.hidden) { event.preventDefault(); dismiss(); }
+    });
+  }
+  sheetWire();
+
+  function sheetHide() {
+    var el = document.getElementById('lesson-sheet');
+    if (el) el.hidden = true;
+    if (sheetScrim) sheetScrim.hidden = true;
+  }
+
+  function fillSheet(ok, answerLine, onDismiss) {
     var sheet = document.getElementById('lesson-sheet');
     var title = document.getElementById('sheet-title');
+    sheetDismissed = onDismiss || null;
+    if (sheetScrim) sheetScrim.hidden = false;
     sheet.className = 'lesson-sheet ' + (ok ? 'is-correct' : 'is-wrong');
     sheet.hidden = false;
     if (window.Kaomoji) window.Kaomoji.say(title, ok ? 'correct' : 'lessonWrong');
@@ -379,15 +414,25 @@
     var dailySheet = document.getElementById('lesson-sheet');
 
     function closeSheet() {
-      dailySheet.hidden = true;
+      sheetHide();
       document.body.classList.remove('daily-sheet-open');
+    }
+
+    // 閉じたあと：選択肢の色はそのまま。「続ける」（その問題のページへ）を本文の中に出し、そこへ焦点を移す
+    function dismissedSheet() {
+      document.body.classList.remove('daily-sheet-open');
+      var more = document.getElementById('daily-continue');
+      if (!more) return;
+      more.parentNode.hidden = false;
+      more.focus({ preventScroll: true });
     }
 
     // 「解答する」は固定していないので、帯に選択肢が隠れるときは、その分だけページを送る
     function openSheet(ok) {
-      fillSheet(ok, '正解：' + shown.answer + '　' + shown.answer_text);
+      fillSheet(ok, '正解：' + shown.answer + '　' + shown.answer_text, dismissedSheet);
       var go = document.getElementById('sheet-go');
       go.setAttribute('href', base + shown.path);
+      document.getElementById('daily-continue').setAttribute('href', base + shown.path);
       document.body.classList.add('daily-sheet-open');
       var hidden = body.querySelector('.daily-choices').getBoundingClientRect().bottom -
         (window.innerHeight - dailySheet.offsetHeight) + 8;
@@ -426,7 +471,8 @@
         '<p class="prompt">' + esc(item.prompt) + '</p>' +
         '<div class="daily-choices">' + choices + '</div>' +
         '<button type="button" class="button answer-button" disabled>解答する</button>' +
-        '<div class="result after-answer"><details class="outcome-list" id="daily-explain"><summary>解説</summary>' +
+        '<div class="result after-answer"><p class="daily-continue" hidden><a class="button" id="daily-continue" href="#">続ける</a></p>' +
+        '<details class="outcome-list" id="daily-explain"><summary>解説</summary>' +
         '<ul>' + explain + '</ul></details>' +
         '<p class="daily-next"><button type="button" class="chip" id="daily-another">別の問題を解く</button></p></div>';
       if (item.line) {
@@ -633,7 +679,7 @@
     var question = quiz.practice[index];
     var choice = section.querySelector('input[type="radio"][value="' + question.answer + '"]');
     var text = choice ? choice.parentNode.querySelector('span').textContent : '';
-    fillSheet(ok, '正解：' + question.answer + '　' + text);
+    fillSheet(ok, '正解：' + question.answer + '　' + text, function () { dismissedPractice(section, index); });
     var last = index === practice.length - 1;
     sheetNext.hidden = last;
     sheetGo.hidden = !last;
@@ -643,8 +689,17 @@
   }
 
   function hideSheet() {
-    sheet.hidden = true;
+    sheetHide();
     root.classList.remove('sheet-open');
+  }
+
+  // 閉じたあと：選択肢の色はそのまま。下の固定ボタンが「続ける」になる（帯の「続ける」と同じ行き先）
+  function dismissedPractice(section, index) {
+    root.classList.remove('sheet-open');
+    var again = section.querySelector('.bar-continue');
+    if (!again) return;
+    again.hidden = false;
+    again.focus({ preventScroll: true });
   }
 
   function showQuestion(index) {
@@ -658,12 +713,21 @@
   }
 
   if (sheet) {
-    sheetNext.addEventListener('click', function () {
+    function goNext() {
       hideSheet();
       showQuestion(current + 1);
       var first = practice[current].querySelector('input[type="radio"]');
       root.scrollIntoView({ block: 'start' });
       if (first) first.focus({ preventScroll: true });
+    }
+    sheetNext.addEventListener('click', goNext);
+    practice.forEach(function (section, index) {
+      var again = section.querySelector('.bar-continue');
+      if (!again) return;
+      again.addEventListener('click', function () {
+        if (index === practice.length - 1) window.location.href = sheetGo.href;
+        else goNext();
+      });
     });
     sheetExplain.addEventListener('click', function (event) {
       var result = document.getElementById('result-' + current);
