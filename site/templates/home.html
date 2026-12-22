@@ -16,6 +16,14 @@
   <p class="daily-next"><button type="button" class="chip" id="daily-another">別の問題を解く</button></p>
 </div>
 {% endmacro %}
+{# 右の「学習の記録」（幅1200px以上）。記録がなくても 0 で出し、本文の位置を変えない。数とボタンは app.js が入れる。「続きから」もここへ移す #}
+{% block side_panel %}
+<aside class="record-panel" id="record-panel" aria-labelledby="record-title"{% if has_mock %} data-mock-record="mock-result:sample"{% endif %}>
+  <h2 id="record-title">学習の記録</h2>
+  <dl id="record-rows"><dt>解いた問題</dt><dd>0</dd><dt>正解</dt><dd>0</dd><dt>要復習</dt><dd>0</dd></dl>
+  <div id="record-actions"></div>
+</aside>
+{% endblock %}
 {% block content %}
 <section class="daily" id="daily">
   <h1>{{ site.name }}</h1>

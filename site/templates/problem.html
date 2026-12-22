@@ -17,6 +17,9 @@
     {% endif %}
 {% endmacro %}
 {% block main_attrs %} class="wide"{% endblock %}
+{# 問題ページは、問題に集中する画面。左のメニューは出さない #}
+{% block body_class %}{% endblock %}
+{% block side_nav %}{% endblock %}
 {% block content %}
 <article class="problem" id="problem" data-mode="practice" data-problem-id="{{ group.id }}/{{ number }}" data-topic="{{ algo.topic }}">
 {# 練習形式の上の帯（JavaScript が動くときだけ出る。サイト全体のメニューの代わり） #}

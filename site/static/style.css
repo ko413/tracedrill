@@ -481,3 +481,57 @@ body.daily-sheet-open { padding-bottom: 10rem; }
 /* 狭い画面では、項目名の列を7文字（運営統括責任者）が1行に入る幅にする */
 @media (max-width: 480px) { .tokushoho th:first-child, .tokushoho td:first-child { width: 8.5em; } }
 @media (prefers-color-scheme: dark) { .tokushoho th + th, .tokushoho td + td { border-left-color: var(--green); } }
+
+/* ---- 左のメニュー（幅1024px以上）と、トップの右の「学習の記録」（幅1200px以上） ----
+   問題ページ（body に has-side-nav がない）と、模試を解いている間（body.solving）は、今までの画面のまま。 */
+.side-nav, .record-panel { display: none; }
+
+/* スマホ・タブレット：上のメニューをボタンの形にする（並びと行き先は同じ）。
+   高さは前のリンクと同じ（下の本文の位置をずらさない） */
+@media (max-width: 63.99rem) {
+  .site-header nav { flex: 1 1 auto; gap: 0.4rem; }
+  .site-header nav a { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; height: calc(0.92rem * 1.8 + 1.1rem); padding: 0 0.5rem; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: var(--radius); background: var(--card); font-size: 0.82rem; font-weight: 700; line-height: 1.3; text-decoration: none; white-space: nowrap; }
+  .site-header nav a:active { transform: translateY(2px); border-bottom-width: 2px; }
+  .site-header nav a[aria-current] { border-color: var(--accent); background: var(--accent-bg); color: var(--fg); }
+}
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .site-header nav { flex: 0 1 auto; }
+  .site-header nav a { padding: 0 1rem; }
+}
+
+/* 問題ページは左のメニューがないので、広い画面の上のメニュー（本番形式で出る）も同じ形にする */
+@media (min-width: 64rem) {
+  body:not(.has-side-nav) .site-header nav { flex: 0 1 auto; gap: 0.4rem; }
+  body:not(.has-side-nav) .site-header nav a { display: inline-flex; align-items: center; justify-content: center; height: calc(0.92rem * 1.8 + 1.1rem); padding: 0 1rem; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: var(--radius); background: var(--card); font-size: 0.82rem; font-weight: 700; line-height: 1.3; text-decoration: none; white-space: nowrap; }
+  body:not(.has-side-nav) .site-header nav a:active { transform: translateY(2px); border-bottom-width: 2px; }
+}
+
+@media (min-width: 64rem) {
+  .has-side-nav:not(.solving) { padding-left: 15rem; }
+  .has-side-nav:not(.solving) .site-header { display: none; }
+  .has-side-nav:not(.solving) .side-nav { display: flex; flex-direction: column; gap: 0.35rem; position: fixed; top: 0; bottom: 0; left: 0; width: 15rem; padding: 1rem 0.8rem; overflow: auto; border-right: 2px solid var(--line); background: var(--card); }
+  .side-brand { padding: 0.3rem 0.6rem 1rem; color: var(--fg); font-size: 0.98rem; font-weight: 800; line-height: 1.5; text-decoration: none; }
+  .side-nav a[data-nav] { display: flex; flex: none; align-items: center; gap: 0.8rem; min-height: 48px; padding: 0 0.8rem; border: 2px solid transparent; border-radius: var(--radius); color: var(--muted); font-weight: 700; text-decoration: none; }
+  .side-nav a[data-nav]:hover { background: rgba(127, 127, 127, 0.08); }
+  .side-nav a[aria-current] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+  .side-nav svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* トップの見出しは、左上のサイト名と重なるので見た目だけ消す（読み上げには残す） */
+  .has-side-nav .daily h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .has-side-nav .daily-lead { margin-top: 0.4rem; }
+  /* 今日の1問の答えたあとの帯は、メニューの右側に出す */
+  .has-side-nav .daily .lesson-sheet { left: 15rem; }
+}
+
+@media (min-width: 75rem) {
+  .cols { display: grid; grid-template-columns: minmax(0, 52rem) 19rem; justify-content: center; align-items: start; gap: 0 1rem; }
+  .cols > main { grid-column: 1; grid-row: 1; width: 100%; }
+  .record-panel { display: block; grid-column: 2; grid-row: 1; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; margin: 1rem 1rem 1rem 0; padding: 0.2rem 1rem 0.6rem; border: 2px solid var(--line); border-radius: var(--radius-card); background: var(--card); }
+  .record-panel h2 { margin: 0.7rem 0 0.4rem; border: 0; font-size: 1.05rem; }
+  .record-panel dl { display: grid; grid-template-columns: 1fr auto; margin: 0 0 0.8rem; font-size: 0.92rem; }
+  .record-panel dt, .record-panel dd { margin: 0; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+  .record-panel dd { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+  .record-panel .resume { margin: 0 0 0.7rem; }
+  .record-panel .button, .record-panel .chip { display: flex; width: 100%; margin-bottom: 0.5rem; text-align: center; text-decoration: none; }
+  /* 欄に同じものがあるので、本文の記録の行は出さない */
+  .cols main #progress-box { display: none; }
+}

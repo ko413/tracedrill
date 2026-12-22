@@ -184,6 +184,7 @@
 
     app.textContent = '';
     app.hidden = false;
+    document.body.classList.remove('solving');
     var summary = el('div', { 'class': 'mock-summary', 'aria-live': 'polite', tabindex: '-1' });
     var timerBar = el('div', { 'class': 'mock-timer', hidden: '' });
     var paper = el('div', { id: 'mode-exam', hidden: '' }, bundle.questions.map(questionNode));
@@ -275,6 +276,7 @@
       store(progressKey, null);                      // 採点したら、途中の記録は消す
       timerBar.hidden = true;
       footer.hidden = true;
+      document.body.classList.remove('solving');     // 左のメニューを戻す
       summary.textContent = '';
       // 顔文字はサンプル模試だけ（会員ページは kaomoji.js を読み込まないので、何も出ない）
       if (window.Kaomoji) {
@@ -331,6 +333,7 @@
     }
 
     function begin(resume) {
+      document.body.classList.add('solving');        // 解いている間は、左のメニューを出さない
       intro.hidden = true;
       paper.hidden = false;
       footer.hidden = false;

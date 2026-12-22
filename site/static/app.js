@@ -196,11 +196,98 @@
     link.setAttribute('href', problemPath(target));
   }
 
+  // ---- 記録を消すボタン（本文の記録の行と、右の欄で使う） ----
+  function addClear(actions) {
+    var clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'chip';
+    clear.textContent = '記録を消す';
+    clear.addEventListener('click', function () {
+      if (clear.getAttribute('data-armed')) { window.Progress.clear(); paintProgress(); return; }
+      clear.setAttribute('data-armed', '1');                       // 2回押して初めて消す（押し間違い防止）
+      clear.textContent = 'もう一度押すと、すべての記録を消します';
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'chip';
+      cancel.textContent = 'やめる';
+      cancel.addEventListener('click', paintProgress);
+      actions.appendChild(document.createTextNode(' '));
+      actions.appendChild(cancel);
+    });
+    actions.appendChild(clear);
+  }
+
+  // ---- トップの右の「学習の記録」の欄（幅1200px以上） ----
+  // 問題の数の3行は、記録がなくても 0 で出す。模試の行とボタンは、その記録があるときだけ。
+  var wideScreen = window.matchMedia ? window.matchMedia('(min-width: 75rem)') : null;
+
+  // 「続きから」は1つだけ。欄が出る幅では欄へ移し、それ以外では本文の元の場所に戻す
+  var resumeBox = document.querySelector('.resume');
+  var resumeHome = null;
+  if (resumeBox) {
+    resumeHome = document.createComment('resume');
+    resumeBox.parentNode.insertBefore(resumeHome, resumeBox);
+  }
+
+  function placeResume() {
+    var actions = document.getElementById('record-actions');
+    if (!resumeBox || !actions) return;
+    if (wideScreen && wideScreen.matches) {
+      if (resumeBox.parentNode !== actions) actions.insertBefore(resumeBox, actions.firstChild);
+    } else if (resumeBox.previousSibling !== resumeHome) {
+      resumeHome.parentNode.insertBefore(resumeBox, resumeHome.nextSibling);
+    }
+  }
+  if (wideScreen && wideScreen.addEventListener) wideScreen.addEventListener('change', placeResume);
+
+  function sampleResult(key) {
+    try {
+      var data = JSON.parse(window.localStorage.getItem(key));
+      return data && typeof data.score === 'number' && typeof data.total === 'number' ? data.score + ' / ' + data.total : '';
+    } catch (e) { return ''; }
+  }
+
+  function paintPanel(P) {
+    var panel = document.getElementById('record-panel');
+    if (!panel) return;
+    var total = P.summary();
+    var mock = panel.getAttribute('data-mock-record');
+    var last = mock ? sampleResult(mock) : '';
+    var actions = document.getElementById('record-actions');
+    var rows = document.getElementById('record-rows');
+    placeResume();
+    Array.prototype.slice.call(actions.childNodes).forEach(function (node) {
+      if (node !== resumeBox) actions.removeChild(node);
+    });
+    rows.textContent = '';
+    function row(label, value) {
+      var term = document.createElement('dt'), data = document.createElement('dd');
+      term.textContent = label;
+      data.textContent = value;
+      rows.appendChild(term);
+      rows.appendChild(data);
+    }
+    row('解いた問題', total.done);
+    row('正解', total.ok);
+    row('要復習', total.ng);
+    if (last) row('サンプル模試の前回', last);
+    var review = P.review();
+    if (review.length) {
+      var go = document.createElement('a');
+      go.className = 'chip';
+      go.href = problemPath(review[0], 'all');
+      go.textContent = '要復習だけ解く';
+      actions.appendChild(go);
+    }
+    if (total.done) addClear(actions);
+  }
+
   // ---- 学習記録の表示の更新 ----
   function paintProgress() {
     var P = window.Progress;
     if (!P) return;
     paintResume(P);
+    paintPanel(P);
     all('.progress-mark, .progress-count').forEach(function (node) { node.parentNode.removeChild(node); });
     // 解説ページの問題リスト：問題ごとに印
     all('.problem-list a').forEach(function (link) {
@@ -239,23 +326,7 @@
       actions.appendChild(go);
       actions.appendChild(document.createTextNode(' '));
     }
-    var clear = document.createElement('button');
-    clear.type = 'button';
-    clear.className = 'chip';
-    clear.textContent = '記録を消す';
-    clear.addEventListener('click', function () {
-      if (clear.getAttribute('data-armed')) { P.clear(); paintProgress(); return; }
-      clear.setAttribute('data-armed', '1');                       // 2回押して初めて消す（押し間違い防止）
-      clear.textContent = 'もう一度押すと、すべての記録を消します';
-      var cancel = document.createElement('button');
-      cancel.type = 'button';
-      cancel.className = 'chip';
-      cancel.textContent = 'やめる';
-      cancel.addEventListener('click', paintProgress);
-      actions.appendChild(document.createTextNode(' '));
-      actions.appendChild(cancel);
-    });
-    actions.appendChild(clear);
+    addClear(actions);
     box.appendChild(actions);
   }
 
@@ -827,6 +898,22 @@
     }
   }
   setMode(initial);
+})();
+
+/* メニューの「今いるページ」：トップは、一覧（#algorithms、#level-1 など）にいる間だけ「アルゴリズム」を強調する */
+(function () {
+  if (!document.getElementById('algorithms')) return;
+  var home = document.querySelector('.side-nav [data-nav="home"]');
+  if (!home) return;
+  function mark() {
+    var inList = /^#(algorithms|level-)/.test(window.location.hash);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-nav="algo"]'), function (link) {
+      if (inList) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current');
+    });
+    if (inList) home.removeAttribute('aria-current'); else home.setAttribute('aria-current', 'page');
+  }
+  window.addEventListener('hashchange', mark);
+  mark();
 })();
 
 /* トップの問題一覧：分類を指すアドレス（#level-1 など）で来たとき、その分類を開く。
