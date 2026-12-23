@@ -55,8 +55,10 @@ def check(ctx):
     with ctx.item("1440px：左のメニューと右の欄を、キーボードで操作できる"):
         page = seeded(1440)
         reached = set()
+        # WebKit は初期設定の Tab がリンクとボタンに止まらない。Option（Alt）＋Tab で送る
+        key = "Alt+Tab" if page.context.browser.browser_type.name == "webkit" else "Tab"
         for _ in range(20):
-            page.keyboard.press("Tab")
+            page.keyboard.press(key)
             reached.add(page.evaluate(
                 "document.activeElement.closest('.side-nav') ? 'nav' : "
                 "document.activeElement.closest('#record-panel') ? 'panel' : ''"))
