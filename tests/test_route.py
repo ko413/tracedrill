@@ -102,11 +102,11 @@ def test_problems_in_the_middle_of_a_set_still_go_to_the_next_number(site):
 
 # ---- トップのボタン ----
 
-def test_home_has_one_hidden_resume_button_above_the_daily_problem(site):
+def test_home_has_one_hidden_resume_button_below_the_daily_problem(site):
     html = read(site, "/")
     assert html.count('id="resume-link"') == 1
-    button = '<p class="resume" hidden><a class="button" id="resume-link" href="/q/loop-sum-002/01/">続きから</a></p>'
-    assert html.index('class="daily-lead"') < html.index(button) < html.index('id="daily-label"')
+    button = '<p class="resume" hidden><a class="sub" id="resume-link" href="/q/loop-sum-002/01/">続きから</a></p>'
+    assert html.index('id="daily-body"') < html.index(button) < html.index('id="algorithms"')
 
 
 def test_resume_reads_the_record_on_the_device_and_sends_nothing():
@@ -158,10 +158,12 @@ def test_clearing_the_record_hides_the_button_again(screen):
     assert screen["cleared"] == screen["noRecord"]
 
 
-@pytest.mark.parametrize("width", ["360", "390", "1280"])
-def test_button_fits_the_first_screen_and_works_with_the_keyboard(screen, width):
-    found = screen["layout"][width]
-    assert found["sideways"] == 0 and 0 < found["bottom"] <= found["screen"], found
+@pytest.mark.parametrize("width", ["360", "390", "1280", "1440"])
+def test_button_does_not_overflow_and_works_with_the_keyboard(screen, width):
+    found = screen["layout"][width]           # 「続きから」は、1200px未満では「今日の1問」の下、1200px以上では右の欄
+    assert found["sideways"] == 0 and found["bottom"] > 0, found
+    if int(width) >= 1200:
+        assert found["bottom"] <= found["screen"], found        # 右の欄は、最初の画面に入る
     assert found["tabbed"] and found["arrived"] == "/q/loop-sum-002/02/", found
 
 

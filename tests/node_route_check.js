@@ -62,8 +62,8 @@ const SIDEWAYS = 'document.documentElement.scrollWidth - document.documentElemen
     return page.eval('location.pathname');
   };
 
-  for (const width of [360, 390, 1280]) {
-    const height = width === 1280 ? 800 : 640;
+  for (const width of [360, 390, 1280, 1440]) {
+    const height = width >= 1200 ? 800 : 640;
     await page.viewport(width, height);
     await button([['loop-sum-002/01', 'ok', 10]]);        // 「続きから」は、記録があるときだけ出る
     const found = await page.eval(`({ bottom: document.getElementById('resume-link').getBoundingClientRect().bottom,

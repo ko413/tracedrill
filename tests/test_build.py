@@ -271,9 +271,9 @@ def test_home_shows_one_problem_first_and_keeps_a_short_description(site):
     assert 'id="daily-body"' in first_screen and 'class="giji-code"' in first_screen
     assert first_screen.count('name="daily"') == 4 and "解答する" in first_screen
     # 「今日の1問」は説明文の中ではなく、問題の枠のすぐ上の独立した見出し
-    assert re.search(r'<h2 class="daily-title" id="daily-label" data-kaomoji="daily">今日の1問</h2>\s*<div class="question" id="daily-body">', first_screen)
-    assert "今日の1問" not in first_screen.split('class="daily-lead"')[1].split("</p>")[0]
-    assert "このサイトについて" in rest and "トレース" in rest            # 説明文は最初の画面の下に残す
+    assert re.search(r'<h2 class="daily-title" id="daily-label">今日の1問</h2>\s*<span class="daily-meta" id="daily-meta">[^<]+</span>\s*</div>\s*<div class="question" id="daily-body">', first_screen)
+    assert "今日の1問" not in first_screen.split('id="speech"')[1].split(">", 1)[1].split("</p>")[0]
+    assert 'class="home-about"' in rest and "トレース" in rest           # 説明文は最初の画面の下に残す
     daily = json.loads(re.search(r'id="daily-data">(.*?)</script>', page, re.S).group(1))
     assert len(daily) >= 7                                             # 日替わりにできるだけの数がある
     assert all(item["answer"] in "アイウエ" and len(item["choices"]) == 4 for item in daily)
@@ -353,7 +353,7 @@ def test_member_pages_are_built_from_prepared_files_only(site):
             assert not (site / "algo" / template.stem).exists() and not (site / "q" / template.stem).exists()
     sitemap = (site / "sitemap.xml").read_text(encoding="utf-8")
     assert "/mock/sample/" in sitemap and "/members/" in sitemap
-    assert "無料サンプル模試" in (site / "index.html").read_text(encoding="utf-8")
+    assert 'href="/mock/sample/">模試を始める</a>' in (site / "index.html").read_text(encoding="utf-8")
 
 
 def test_kaomoji_only_in_the_agreed_places(site):
@@ -370,8 +370,8 @@ def test_kaomoji_only_in_the_agreed_places(site):
         assert not any(face in text for face in faces), path
 
     home = (site / "index.html").read_text(encoding="utf-8")
-    assert 'class="daily-lead" data-kaomoji="lead"' in home and "/static/kaomoji.js" in home
-    assert sorted(set(re.findall(r'data-kaomoji="(\w+)"', home))) == ["daily", "lead"]
+    assert 'class="greeting-face" aria-hidden="true" data-kaomoji="icon"' in home and "/static/kaomoji.js" in home
+    assert re.findall(r'data-kaomoji="(\w+)"', home) == ["icon"]
 
     problem = next(p for p in sorted((site / "q").rglob("index.html")))
     html = problem.read_text(encoding="utf-8")
@@ -505,18 +505,20 @@ def test_combination_table_rows_are_clickable_in_both_scripts():
         assert "new Event('change', { bubbles: true })" in script
 
 
-def test_home_lists_algorithms_in_collapsed_groups_that_keep_their_links(site):
+def test_home_lists_every_algorithm_in_level_groups_that_work_without_scripts(site):
     page = (site / "index.html").read_text(encoding="utf-8")
-    groups = re.findall(r'<details class="level-group" id="level-(\d+)">\s*<summary><h3>(.+?)</h3>'
-                        r'<span class="level-count">(\d+)種類</span></summary>(.*?)</details>', page, re.S)
-    assert len(groups) >= 3 and [name for _, name, _, _ in groups][:3] == ["入門", "基礎", "中級"]
-    assert "<details class=\"level-group\" open" not in page and " open>" not in page   # 最初はすべて閉じている
-    for level, _, count, body in groups:
-        links = re.findall(r'<li data-progress-set="[a-z0-9-]+" data-progress-total="\d+"><a href="([^"]+)">', body)
-        assert len(links) == int(count) > 0                              # 見出しの数と中身が合う。閉じていても HTML に残る
-    listed = sum(int(count) for _, _, count, _ in groups)
     section = page.split('id="algorithms"')[1].split("</section>")[0]
+    groups = re.findall(r'<div class="level-group" id="level-(\d+)">\s*<h3>(.+?)</h3>(.*?)</div>', section, re.S)
+    assert len(groups) >= 3 and [name for _, name, _ in groups][:3] == ["入門", "基礎", "中級"]
+    assert '<div class="level-tabs" role="tablist" aria-label="レベル" hidden>' in section   # タブは、動くときだけ出す
+    assert "<details" not in section and 'class="level-group" id="level-1" hidden' not in section
+    listed = 0
+    for level, _, body in groups:
+        links = re.findall(r'<li data-progress-set="[a-z0-9-]+" data-progress-total="\d+"><a href="([^"]+)">', body)
+        assert links and f'aria-controls="level-{level}"' in section                  # HTML に全部のリンクがある
+        listed += len(links)
     assert listed == section.count('<li data-progress-set=')                        # 分類の外に置き去りの題材がない
+    assert "pace-standard" not in section
     # 一覧より上の順番は変えない：今日の1問 → 模試の案内 → 一覧
     order = [page.index(mark) for mark in ('id="daily"', 'id="algorithms"')]
     assert order == sorted(order)

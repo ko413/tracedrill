@@ -1,15 +1,14 @@
-"""変更ごとの確認：トップの「今日の1問」も問題ページと同じ下からの帯にし、見出しの線を緑にした（2026-12）。"""
+"""変更ごとの確認：トップの「今日の1問」も問題ページと同じ下からの帯にした（2026-12）。"""
 
 NAME = "トップの「今日の1問」の帯と見出し"
 
 
 def check(ctx):
-    with ctx.item("見出しの左の線が緑"):
+    with ctx.item("見出しは「今日の1問」だけで、日付も左の線もない"):
         page = ctx.open("/", width=390)
-        for scheme, green in (("light", "rgb(28, 154, 69)"), ("dark", "rgb(74, 222, 128)")):
-            page.emulate_media(color_scheme=scheme)
-            color = page.locator("#daily-label").evaluate("el => getComputedStyle(el).borderLeftColor")
-            tool.expect(color == green, f"{scheme} の線の色が違います: {color}")
+        heading = page.locator("#daily-label")
+        tool.expect(heading.inner_text() == "今日の1問", f"見出しが違います: {heading.inner_text()}")
+        tool.expect(heading.evaluate("el => getComputedStyle(el).borderLeftWidth") == "0px", "左の線が残っています")
 
     for right, kind, word in ((True, "is-correct", "正解！"), (False, "is-wrong", "おしい！")):
         with ctx.item(f"答えると下から帯が出る（{word}）。「続ける」はその問題のページ"):

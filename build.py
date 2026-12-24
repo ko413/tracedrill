@@ -625,6 +625,10 @@ class Builder:
         has_mock = self.build_members(default_image, len(algos), sum(algo["count"] for algo in algos))
 
         # トップ：レベルごとに問題セットを並べる（標準を先に）。同じアルゴリズムが2つのレベルに出ることがある。
+        mock = None
+        if has_mock:
+            sample = json.loads((MEMBERS_DIR / "sample.json").read_text(encoding="utf-8"))
+            mock = {"count": len(sample["questions"]), "minutes": sample["minutes"]}
         entries = [{"title": algo["title"], "summary": algo["summary"], "level": item["level"],
                     "pace": item["pace"], "pace_name": item["pace_name"], "count": item["count"],
                     "path": algo["path"] + "#" + item["pace"], "id": item["id"]}
@@ -653,7 +657,7 @@ class Builder:
         start_path = (sets_in_order[0]["problems"] + sets_in_order[0]["extras"])[0]["path"] if sets_in_order else None
 
         self.render("home.html", "/", title=site["name"], description=site["description"],
-                    og_image=default_image, levels=levels, guides=guides, daily=daily, has_mock=has_mock,
+                    og_image=default_image, levels=levels, guides=guides, daily=daily, mock=mock,
                     route_json=route_json, start_path=start_path,
                     daily_json=json.dumps(daily, ensure_ascii=False).replace("</", "<\\/"))
         self.render("404.html", "/", filename="404.html", listed=False, title="ページが見つかりません",

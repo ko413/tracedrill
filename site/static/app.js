@@ -197,10 +197,10 @@
   }
 
   // ---- 記録を消すボタン（本文の記録の行と、右の欄で使う） ----
-  function addClear(actions) {
+  function addClear(actions, style) {
     var clear = document.createElement('button');
     clear.type = 'button';
-    clear.className = 'chip';
+    clear.className = style || 'chip';
     clear.textContent = '記録を消す';
     clear.addEventListener('click', function () {
       if (clear.getAttribute('data-armed')) { window.Progress.clear(); paintProgress(); return; }
@@ -208,7 +208,7 @@
       clear.textContent = 'もう一度押すと、すべての記録を消します';
       var cancel = document.createElement('button');
       cancel.type = 'button';
-      cancel.className = 'chip';
+      cancel.className = style || 'chip';
       cancel.textContent = 'やめる';
       cancel.addEventListener('click', paintProgress);
       actions.appendChild(document.createTextNode(' '));
@@ -218,7 +218,7 @@
   }
 
   // ---- トップの右の「学習の記録」の欄（幅1200px以上） ----
-  // 問題の数の3行は、記録がなくても 0 で出す。模試の行とボタンは、その記録があるときだけ。
+  // 数の3つは、記録がなくても 0 で出す。ボタンは、記録があるときだけ。
   var wideScreen = window.matchMedia ? window.matchMedia('(min-width: 75rem)') : null;
 
   // 「続きから」は1つだけ。欄が出る幅では欄へ移し、それ以外では本文の元の場所に戻す
@@ -240,46 +240,79 @@
   }
   if (wideScreen && wideScreen.addEventListener) wideScreen.addEventListener('change', placeResume);
 
-  function sampleResult(key) {
-    try {
-      var data = JSON.parse(window.localStorage.getItem(key));
-      return data && typeof data.score === 'number' && typeof data.total === 'number' ? data.score + ' / ' + data.total : '';
-    } catch (e) { return ''; }
+  // トップの記録の下の「要復習だけ解く」
+  function reviewLink(id) {
+    var go = document.createElement('a');
+    go.className = 'record-review';
+    go.href = problemPath(id, 'all');
+    go.textContent = '要復習だけ解く';
+    return go;
   }
 
   function paintPanel(P) {
     var panel = document.getElementById('record-panel');
     if (!panel) return;
     var total = P.summary();
-    var mock = panel.getAttribute('data-mock-record');
-    var last = mock ? sampleResult(mock) : '';
     var actions = document.getElementById('record-actions');
-    var rows = document.getElementById('record-rows');
+    var values = all('#record-rows dd');
     placeResume();
     Array.prototype.slice.call(actions.childNodes).forEach(function (node) {
       if (node !== resumeBox) actions.removeChild(node);
     });
-    rows.textContent = '';
-    function row(label, value) {
-      var term = document.createElement('dt'), data = document.createElement('dd');
-      term.textContent = label;
-      data.textContent = value;
-      rows.appendChild(term);
-      rows.appendChild(data);
-    }
-    row('解いた問題', total.done);
-    row('正解', total.ok);
-    row('要復習', total.ng);
-    if (last) row('サンプル模試の前回', last);
+    [total.done, total.ok, total.ng].forEach(function (value, i) { values[i].textContent = value; });
     var review = P.review();
-    if (review.length) {
-      var go = document.createElement('a');
-      go.className = 'chip';
-      go.href = problemPath(review[0], 'all');
-      go.textContent = '要復習だけ解く';
-      actions.appendChild(go);
-    }
-    if (total.done) addClear(actions);
+    if (review.length) actions.appendChild(reviewLink(review[0]));
+    if (total.done) addClear(actions, 'record-clear');
+  }
+
+  // ---- トップの吹き出しと、模試のカードの前回の点数 ----
+  function paintHome(P) {
+    var speech = document.getElementById('speech');
+    if (speech) speech.textContent = speech.getAttribute(P.summary().done ? 'data-back' : 'data-first');
+    var mock = document.querySelector('[data-mock-record]');
+    if (!mock) return;
+    var score = document.getElementById('mock-last');
+    var text = '';
+    try {
+      var data = JSON.parse(window.localStorage.getItem(mock.getAttribute('data-mock-record')));
+      if (data && typeof data.score === 'number' && typeof data.total === 'number') {
+        text = '　前回 ' + data.score + ' / ' + data.total;
+      }
+    } catch (e) { /* 読めない記録は出さない */ }
+    score.textContent = text;
+    score.hidden = !text;
+  }
+
+  // ---- トップの題材のカード ----
+  // 解き始めた題材だけに進み具合のバー。要復習があれば数、全問正解なら「クリア」。未着手は問題数だけ。
+  function cardNode(tag, name, text) {
+    var node = document.createElement(tag);
+    node.className = 'progress-count ' + name;
+    node.textContent = text;
+    return node;
+  }
+
+  function paintCard(P, item) {
+    var total = Number(item.getAttribute('data-progress-total'));
+    var count = P.count(item.getAttribute('data-progress-set') + '/');
+    var solved = Math.min(count.ok + count.ng, total);
+    var head = item.querySelector('.card-head');
+    item.querySelector('.card-count').hidden = solved > 0;
+    if (!solved) return;
+    if (count.ng) head.appendChild(cardNode('span', 'card-review', '要復習 ' + count.ng));
+    if (count.ok >= total) { head.appendChild(cardNode('span', 'card-clear', 'クリア')); return; }
+    var row = cardNode('span', 'card-progress', '');
+    var bar = document.createElement('span');
+    var fill = document.createElement('span');
+    var label = document.createElement('span');
+    bar.className = 'card-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    fill.style.width = Math.round(solved / total * 100) + '%';
+    bar.appendChild(fill);
+    label.textContent = solved + ' / ' + total;
+    row.appendChild(bar);
+    row.appendChild(label);
+    item.querySelector('a').appendChild(row);
   }
 
   // ---- 学習記録の表示の更新 ----
@@ -288,6 +321,7 @@
     if (!P) return;
     paintResume(P);
     paintPanel(P);
+    paintHome(P);
     all('.progress-mark, .progress-count').forEach(function (node) { node.parentNode.removeChild(node); });
     // 解説ページの問題リスト：問題ごとに印
     all('.problem-list a').forEach(function (link) {
@@ -295,16 +329,8 @@
       if (!found) return;
       link.parentNode.insertBefore(markNode(P.get(found[1]) || 'none'), link.nextSibling);
     });
-    // トップの一覧：題材ごとに数
-    all('[data-progress-set]').forEach(function (item) {
-      var count = P.count(item.getAttribute('data-progress-set') + '/');
-      var node = document.createElement('em');
-      node.className = 'progress-count';
-      node.textContent = count.ok + count.ng === 0 ? '未着手'
-        : '正解 ' + count.ok + '問' + (count.ng ? '・要復習 ' + count.ng + '問' : '');
-      if (count.ng) node.classList.add('has-review');
-      (item.querySelector('a') || item).appendChild(node);
-    });
+    // トップの一覧：題材ごとの進み具合
+    all('[data-progress-set]').forEach(function (item) { paintCard(P, item); });
     // 解いた数の表示
     var box = document.getElementById('progress-box');
     if (!box) return;
@@ -314,6 +340,21 @@
     box.textContent = '';
     if (total.done === 0) { box.hidden = true; return; }
     box.hidden = false;
+    if (box.classList.contains('home-record')) {      // トップ：1行と、小さいリンク
+      var short = document.createElement('p');
+      short.className = 'record-text';
+      var solved = document.createElement('b'), again = document.createElement('b');
+      solved.textContent = total.done + '問';
+      again.textContent = total.ng;
+      [solved, '解いた・要復習 ', again].forEach(function (part) { short.append(part); });
+      box.appendChild(short);
+      var links = document.createElement('p');
+      links.className = 'record-links';
+      if (review.length) links.appendChild(reviewLink(review[0]));
+      addClear(links, 'record-clear');
+      box.appendChild(links);
+      return;
+    }
     var line = document.createElement('p');
     line.textContent = '学習記録（この端末）：解いた問題 ' + total.done + '問／正解 ' + total.ok + '問／要復習 ' + total.ng + '問';
     box.appendChild(line);
@@ -529,6 +570,7 @@
     function show(item) {
       shown = item;
       closeSheet();
+      document.getElementById('daily-meta').textContent = item.level + '・' + item.title;
       var choices = item.choices.map(function (c) {
         return '<label><input type="radio" name="daily" value="' + esc(c.label) + '"> <b>' + esc(c.label) +
                '</b>　<span>' + esc(c.text) + '</span></label>';
@@ -536,11 +578,12 @@
       var explain = item.explain.map(function (line) { return '<li>' + esc(line) + '</li>'; }).join('');
       body.className = 'question';
       body.innerHTML =
-        '<p class="daily-meta"><span class="badge">' + esc(item.level) + '</span> ' + esc(item.title) + '</p>' +
         '<p class="daily-call">次のプログラムを <code>' + esc(item.call) + '</code> で呼び出す。</p>' +
         item.source_html +
         '<p class="prompt">' + esc(item.prompt) + '</p>' +
-        '<div class="daily-choices">' + choices + '</div>' +
+        // 4つとも短い（8文字以内）ときだけ、スマホでも2列にする
+        '<div class="daily-choices' + (item.choices.every(function (c) { return String(c.text).length <= 8; }) ? ' is-short' : '') +
+        '">' + choices + '</div>' +
         '<button type="button" class="button answer-button" disabled>解答する</button>' +
         '<div class="result after-answer"><p class="daily-continue" hidden><a class="button" id="daily-continue" href="#">続ける</a></p>' +
         '<details class="outcome-list" id="daily-explain"><summary>解説</summary>' +
@@ -570,14 +613,9 @@
         offset += 1;
         show(items[(today + offset) % items.length]);
         document.getElementById('daily-label').textContent = 'もう1問';
-        if (window.Kaomoji) window.Kaomoji.decorate(document.getElementById('daily-label'), 'daily');
       });
     }
 
-    // 見出しの文字を入れ直すので、顔文字もここで付け直す（kaomoji.js が先に付けた分は上書きされる）
-    document.getElementById('daily-label').textContent =
-      '今日の1問（' + (now.getUTCMonth() + 1) + '/' + now.getUTCDate() + '）';
-    if (window.Kaomoji) window.Kaomoji.decorate(document.getElementById('daily-label'), 'daily');
     show(items[today % items.length]);
   })();
 
@@ -916,17 +954,46 @@
   mark();
 })();
 
-/* トップの問題一覧：分類を指すアドレス（#level-1 など）で来たとき、その分類を開く。
-   開閉そのものは details・summary の機能で、このスクリプトがなくても動く。 */
+/* トップの問題一覧：入門・基礎・中級のタブ。はじめは入門。分類を指すアドレス（#level-2 など）では、その分類を選ぶ。
+   このスクリプトが動かないときは、タブを出さず、全部の分類が並ぶ。 */
 (function () {
+  var section = document.getElementById('algorithms');
+  var list = section && section.querySelector('[role="tablist"]');
+  if (!list) return;
+  var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+  var panels = tabs.map(function (tab) {
+    var panel = document.getElementById(tab.getAttribute('aria-controls'));
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', tab.id);
+    return panel;
+  });
+  function select(index) {
+    tabs.forEach(function (tab, i) {
+      tab.setAttribute('aria-selected', i === index ? 'true' : 'false');
+      tab.tabIndex = i === index ? 0 : -1;             // Tab は選択中の1つだけに止まり、矢印で移る
+      panels[i].hidden = i !== index;
+    });
+  }
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { select(i); });
+    tab.addEventListener('keydown', function (event) {
+      var to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      to = (to + tabs.length) % tabs.length;
+      select(to);
+      tabs[to].focus();
+    });
+  });
   function openTarget() {
     var id = window.location.hash.slice(1);
-    var target = id ? document.getElementById(id) : null;
-    if (target && target.tagName === 'DETAILS' && target.classList.contains('level-group')) {
-      target.open = true;
-      target.scrollIntoView();
-    }
+    panels.forEach(function (panel, i) {
+      if (panel.id === id) { select(i); section.scrollIntoView(); }
+    });
   }
+  list.hidden = false;
+  section.classList.add('tabbed');
+  select(0);
   window.addEventListener('hashchange', openTarget);
   openTarget();
 })();

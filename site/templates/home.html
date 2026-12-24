@@ -1,6 +1,6 @@
 {% extends "base.html" %}
+{% block body_class %} class="has-side-nav is-home"{% endblock %}
 {% macro daily_card(item) %}
-<p class="daily-meta"><span class="badge">{{ item.level }}</span> {{ item.title }}</p>
 <p class="daily-call">次のプログラムを <code>{{ item.call }}</code> で呼び出す。</p>
 {{ item.source_html | safe }}
 <p class="prompt">{{ item.prompt }}</p>
@@ -18,21 +18,29 @@
 {% endmacro %}
 {# 右の「学習の記録」（幅1200px以上）。記録がなくても 0 で出し、本文の位置を変えない。数とボタンは app.js が入れる。「続きから」もここへ移す #}
 {% block side_panel %}
-<aside class="record-panel" id="record-panel" aria-labelledby="record-title"{% if has_mock %} data-mock-record="mock-result:sample"{% endif %}>
+<aside class="record-panel" id="record-panel" aria-labelledby="record-title">
   <h2 id="record-title">学習の記録</h2>
-  <dl id="record-rows"><dt>解いた問題</dt><dd>0</dd><dt>正解</dt><dd>0</dd><dt>要復習</dt><dd>0</dd></dl>
+  <dl id="record-rows"><div><dt>解いた</dt><dd>0</dd></div><div><dt>正解</dt><dd>0</dd></div><div><dt>要復習</dt><dd>0</dd></div></dl>
   <div id="record-actions"></div>
 </aside>
 {% endblock %}
 {% block content %}
+<div class="home">
 <section class="daily" id="daily">
-  <h1>{{ site.name }}</h1>
-  <p class="daily-lead" data-kaomoji="lead">基本情報 科目Bの擬似言語をれんしゅ〜</p>
-  {# 初めての人には「今日の1問」だけを見せる。学習記録がある端末でだけ、app.js が表示して行き先を入れる #}
-  {% if start_path %}<p class="resume" hidden><a class="button" id="resume-link" href="{{ url(start_path) }}">続きから</a></p>{% endif %}
+  <h1 class="sr-only">{{ site.name }}</h1>
+  <div class="greeting">
+    <div class="greeting-face" aria-hidden="true" data-kaomoji="icon"></div>
+    {# 学習記録がある端末では、app.js が data-back の文に替える #}
+    <p class="speech" id="speech" data-first="基本情報 科目Bの擬似言語をれんしゅ〜" data-back="おかえり！今日の1問はこちら〜">基本情報 科目Bの擬似言語をれんしゅ〜</p>
+  </div>
   {% if daily %}
-  <h2 class="daily-title" id="daily-label" data-kaomoji="daily">今日の1問</h2>
-  <div class="question" id="daily-body">{{ daily_card(daily[0]) }}</div>
+  <div class="today-card">
+    <div class="daily-head">
+      <h2 class="daily-title" id="daily-label">今日の1問</h2>
+      <span class="daily-meta" id="daily-meta">{{ daily[0].level }}・{{ daily[0].title }}</span>
+    </div>
+    <div class="question" id="daily-body">{{ daily_card(daily[0]) }}</div>
+  </div>
   {# 問題ページと同じ、答えたあとに下から出る帯。「続ける」は、その問題のページ（トレース表）へ #}
   <div class="lesson-sheet" id="lesson-sheet" role="status" hidden>
     <p class="sheet-title" id="sheet-title"></p>
@@ -42,44 +50,52 @@
     <button type="button" class="sheet-close" id="sheet-close" aria-label="閉じる">×</button>
   </div>
   {% endif %}
+  {# 幅1200px未満の学習記録。記録がある端末でだけ、app.js が表示する（広い画面では右の欄） #}
+  <div class="record-inline">
+    <div class="progress-box home-record" id="progress-box" data-progress-scope="" hidden></div>
+    {% if start_path %}<p class="resume" hidden><a class="sub" id="resume-link" href="{{ url(start_path) }}">続きから</a></p>{% endif %}
+  </div>
 </section>
 
-{% if has_mock %}
-<section class="home-mock">
-  <h2>模試で力を試す</h2>
-  <p><a href="{{ url('/mock/sample/') }}">無料サンプル模試（16問・80分）</a></p>
+{% if mock %}
+<section class="home-mock" aria-labelledby="home-mock-title" data-mock-record="mock-result:sample">
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 8v5l3 2M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM9 2h6"/></svg>
+  <div>
+    <h2 id="home-mock-title">模試で力を試す</h2>
+    <p>無料・{{ mock.count }}問・{{ mock.minutes }}分<span id="mock-last" hidden></span></p>
+  </div>
+  <a class="sub" href="{{ url('/mock/sample/') }}">模試を始める</a>
 </section>
 {% endif %}
 
-<section id="algorithms">
-  <h2>アルゴリズムから選ぶ</h2>
-  <p class="note pace-key"><span class="badge pace-standard">標準</span> 本試験くらい　<span class="badge pace-long">じっくり</span> 長め</p>
-  <div class="progress-box" id="progress-box" data-progress-scope="" hidden></div>
+<section id="algorithms" aria-labelledby="algorithms-title">
+  <div class="algo-head">
+    <h2 id="algorithms-title">アルゴリズムから選ぶ</h2>
+    {# タブは app.js が出す。JavaScript が動かないときは、全部の分類が見出し付きで並ぶ #}
+    <div class="level-tabs" role="tablist" aria-label="レベル" hidden>
+      {% for level in levels %}<button type="button" role="tab" id="tab-level-{{ level.level }}" aria-controls="level-{{ level.level }}">{{ level.name }}</button>{% endfor %}
+    </div>
+  </div>
   {% for level in levels %}
-  <details class="level-group" id="level-{{ level.level }}">
-    <summary><h3>{{ level.name }}</h3><span class="level-count">{{ level.entries | length }}種類</span></summary>
-    <ul class="cards">
+  <div class="level-group" id="level-{{ level.level }}">
+    <h3>{{ level.name }}</h3>
+    <ul class="algo-cards">
       {% for entry in level.entries %}
-      <li data-progress-set="{{ entry.id }}" data-progress-total="{{ entry.count }}"><a href="{{ url(entry.path) }}"><strong>{{ entry.title }}</strong> <span class="badge pace-{{ entry.pace }}">{{ entry.pace_name }}</span><span>{{ entry.summary }}</span><em>{{ entry.count }}問＋解説</em></a></li>
+      <li data-progress-set="{{ entry.id }}" data-progress-total="{{ entry.count }}"><a href="{{ url(entry.path) }}"><span class="card-head"><strong>{{ entry.title }}</strong>{% if entry.pace == 'long' %} <span class="card-pace">{{ entry.pace_name }}</span>{% endif %} <span class="card-count">{{ entry.count }}問</span></span><span class="card-desc">{{ entry.summary }}</span></a></li>
       {% endfor %}
     </ul>
-  </details>
+  </div>
   {% endfor %}
 </section>
 
-
-<section>
-  <h2>このサイトについて</h2>
-  <p>科目Bの擬似言語は、プログラムを1行ずつ追う「トレース」の正確さで点が決まります。{{ site.name }}は、値を変えた問題を何度も解き、全ステップのトレース表で答え合わせができる無料の練習サイトです。</p>
-</section>
-
-<section>
-  <h2>擬似言語の読み方ガイド</h2>
-  <p>科目Bの擬似言語でつまずきやすい書き方と、トレース表の作り方をまとめました。</p>
-  <ul class="links">
+<section class="home-guides" aria-labelledby="guides-title">
+  <h2 id="guides-title">擬似言語の読み方ガイド</h2>
+  <ul>
     {% for guide in guides %}<li><a href="{{ url(guide.path) }}">{{ guide.title }}</a></li>{% endfor %}
   </ul>
+  <p class="home-about">科目Bの擬似言語は、プログラムを1行ずつ追う「トレース」の正確さで点が決まります。{{ site.name }}は、値を変えた問題を何度も解き、全ステップのトレース表で答え合わせができる無料の練習サイトです。</p>
 </section>
+</div>
 <script type="application/json" id="route-data">{{ route_json | safe }}</script>
 <script type="application/json" id="daily-data">{{ daily_json | safe }}</script>
 {% endblock %}

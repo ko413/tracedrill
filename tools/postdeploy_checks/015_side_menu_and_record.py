@@ -23,9 +23,9 @@ def check(ctx):
         tool.expect([t.strip() for t in current] == ["ホーム"], f"強調が違います: {current}")
 
     def rows():
-        return ctx.page.locator(f"{panel} dl > *").all_inner_texts()
+        return ctx.page.locator(f"{panel} dt, {panel} dd").all_inner_texts()
 
-    zeros = ["解いた問題", "0", "正解", "0", "要復習", "0"]
+    zeros = ["解いた", "0", "正解", "0", "要復習", "0"]
 
     def no_buttons():
         return not ctx.page.locator(f"{panel} a:visible, {panel} button:visible").count()
@@ -46,9 +46,9 @@ def check(ctx):
         page = seeded(1440)
         tool.expect(page.locator(panel).is_visible(), "右の欄がありません")
         text = page.locator(panel).inner_text()
-        for word in ("学習の記録", "解いた問題", "正解", "要復習", "続きから", "記録を消す"):
+        for word in ("学習の記録", "解いた", "正解", "要復習", "続きから", "記録を消す"):
             tool.expect(word in text, f"右の欄に「{word}」がありません")
-        tool.expect("サンプル模試の前回" not in text, "解いていない模試の行が出ています")
+        tool.expect("前回" not in text, "右の欄に模試の点数が出ています")
         tool.expect(not page.locator("#progress-box").is_visible(), "本文側の記録の行も出ています")
         tool.expect(page.locator(f"{panel} #resume-link").count() == 1, "「続きから」が右の欄にありません")
 

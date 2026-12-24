@@ -8,12 +8,12 @@ def check(ctx):
         page = ctx.open("/", width=390)
         tool.expect(not page.locator("#resume-link").is_visible(), "記録がないのに「続きから」が出ています")
         tool.expect(page.locator("#daily-body .answer-button").is_visible(), "今日の1問がありません")
-    with ctx.item("一覧：分類を開くと、標準・じっくりの印の説明が出る"):
+    with ctx.item("一覧：「標準」の印と、標準・じっくりの説明はない。「じっくり」の印はある"):
         page = ctx.open("/", width=390)
-        page.locator("#level-1 > summary").press("Enter")
-        tool.expect(page.locator("#algorithms .pace-key").is_visible(), "印の説明がありません")
+        text = page.locator("#algorithms").inner_text()
+        tool.expect("じっくり" in text and "標準" not in text and "本試験くらい" not in text, "印か説明が違います")
     if ctx.page:
-        ctx.overflow("一覧（分類を開いた状態）")
+        ctx.overflow("一覧")
 
     with ctx.item("サンプル模試：「始める」が最初の画面にあり、説明の重複がない"):
         page = ctx.open("/mock/sample/", width=390)
