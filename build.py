@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from giji.errors import GijiError  # noqa: E402
 from giji.exam import build_exam  # noqa: E402
 from giji.explain import explain  # noqa: E402
-from giji.generator import Template, generate, load_templates  # noqa: E402
+from giji.generator import Template, append_variant, generate, load_templates  # noqa: E402
 from giji.render import source_html, trace_rows, trace_table_html  # noqa: E402
 from validate_templates import check_template  # noqa: E402
 
@@ -670,7 +670,9 @@ class Builder:
         保存済みのファイルは読むだけで、書き換えない。これが「公開した問題は変わらない」の仕組み。
         """
         folder = self.store / template.id
-        wanted = int(cfg["indexed"]) + int(cfg["extra"])
+        base = int(cfg["indexed"]) + int(cfg["extra"])
+        order = template.append.get("order", "")          # 後ろに足す問題（1文字＝1問）
+        wanted = base + len(order)
         # 番号ごとに「あるか・ないか」を調べる。途中の番号が欠けていても、その後ろは保存済みとして扱う。
         saved: dict[int, dict] = {}
         missing: list[int] = []
@@ -690,18 +692,30 @@ class Builder:
             if need_example:
                 self.unsaved.append(f"{template.id}: 解説ページの例題")
         elif missing or need_example:
+            first = [number for number in missing if number <= base]
             seeds = pick_new_seeds(template, cfg, list(saved.values()),
-                                   len(missing) + (1 if need_example else 0), self.warnings)
+                                   len(first) + (1 if need_example else 0), self.warnings)
             # 欠けている番号にだけ、番号の小さい順に割り当てる。例題は余った種で作る。
-            for number, seed in zip(missing, seeds):
-                snap = make_snapshot(template, seed, number, float(cfg["min_weight"]))
-                save_new_json(folder / f"{number:02d}.json", snap)
-                saved[number] = snap
-                self.created += 1
-            if need_example and len(seeds) > len(missing):
-                save_new_json(example_path, make_example(template, seeds[len(missing)]))
+            self.save_problems(template, cfg, first, seeds, saved)
+            if need_example and len(seeds) > len(first):
+                save_new_json(example_path, make_example(template, seeds[len(first)]))
+            for kind in sorted(set(order)):
+                numbers = [number for number in missing if number > base and order[number - base - 1] == kind]
+                if not numbers:
+                    continue
+                variant = append_variant(template, kind)
+                used = list(saved.values()) + ([load_json(example_path)] if example_path.exists() else [])
+                self.save_problems(variant, cfg, numbers,
+                                   pick_new_seeds(variant, cfg, used, len(numbers), self.warnings), saved)
         example = load_json(example_path) if example_path.exists() else None
         return [saved[number] for number in sorted(saved)], example
+
+    def save_problems(self, template: Template, cfg: dict, numbers: list, seeds: list, saved: dict) -> None:
+        for number, seed in zip(numbers, seeds):
+            snap = make_snapshot(template, seed, number, float(cfg["min_weight"]))
+            save_new_json(self.store / template.id / f"{number:02d}.json", snap)
+            saved[number] = snap
+            self.created += 1
 
     def set_info(self, template: Template, cfg: dict) -> dict:
         """テンプレート1つ分の問題セット（保存済みの問題の一覧）。"""
@@ -711,7 +725,12 @@ class Builder:
                     "path": f"/q/{template.id}/{snap['number']:02d}/", "call": snap["call"]}
                    for snap in snaps]
         indexed = int(counts["indexed"])
+        # 足した問題のうち、最初の「x」（見つからない場合）。解説の %%NOT_FOUND%% がここへのリンクになる
+        order = template.append.get("order", "")
+        number = int(counts["indexed"]) + int(counts["extra"]) + order.find("x") + 1
+        not_found = next((e["path"] for e in entries if "x" in order and e["n"] == number), "")
         return {
+            "not_found_path": not_found,
             "template": template, "id": template.id, "example": example,
             "pace": template.pace, "pace_name": PACE_NAMES[template.pace], "pace_note": PACE_NOTES[template.pace],
             "level": template.level, "level_name": LEVEL_NAMES.get(template.level, str(template.level)),
@@ -721,12 +740,13 @@ class Builder:
     def algo_info(self, template: Template, group: list) -> dict:
         meta, body = {}, ""
         source = ROOT / "content" / "algo" / f"{template.id}.md"
+        own = next(item for item in group if item["id"] == template.id)
         if source.exists():
-            meta, body = read_content(source)
+            fill = {"%%NOT_FOUND%%": self.url(own["not_found_path"])} if own["not_found_path"] else None
+            meta, body = read_content(source, fill)
         else:
             self.warnings.append(f"{template.id}: 解説の原稿 content/algo/{template.id}.md がありません")
         level = min(item["level"] for item in group)
-        own = next(item for item in group if item["id"] == template.id)
         return {
             "template": template, "id": template.id, "title": template.title,
             "path": f"/algo/{template.id}/", "level": level,

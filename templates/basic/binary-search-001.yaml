@@ -50,3 +50,20 @@ questions:
 explanation: |
   探す範囲の真ん中 middle と target を比べ、範囲を半分ずつ狭めていきます。
   data[middle] が target と等しくなったときの middle、つまり ${result} が戻り値です。
+
+# 31番から足す問題。o＝見つかる、x＝見つからない。上の設定は今ある問題の作り方なので変えない
+append:
+  order: "oxxooxoxxo"
+  questions:
+    - {type: return_value, domain: {index_of: data, extra: [0]}, offer: [0], returns: middle}
+    - {type: var_at_line, line: mid, var: middle, pass: random, domain: {index_of: data}}
+    - {type: exec_count, line: mid}
+  o:
+    quality: ["result ≠ 0"]
+  x:
+    params:
+      target: {type: int, range: [1, 40]}
+    quality: ["result ＝ 0"]
+    explanation: |
+      探す範囲の真ん中 middle と target を比べ、範囲を半分ずつ狭めていきます。
+      target と等しい要素がないので、low が high より大きくなって繰返しを抜けます。戻り値は ${result} です。

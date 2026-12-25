@@ -319,6 +319,7 @@ access: free              # free / member
 pace: standard            # standard=本試験と同じくらいの量 / long=じっくり（長め）
 variant_of: loop-sum-001  # 省略可。同じアルゴリズムの別の版なら、元のテンプレートの id（解説ページを共有する）
 publish: {indexed: 5, extra: 10}   # 省略可。静的サイトでの問題数を、このテンプレートだけ変える
+# append: 省略可。公開済みの問題の後ろに、作り方を変えた問題を足す（例は templates/basic/linear-search-001.yaml の末尾）
 array_base: 1             # 配列の最初の要素番号
 int_div: strict           # 整数どうしの ÷ : strict / quotient / real
 description: 関数 calc は…（問題文の前置き）

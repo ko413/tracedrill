@@ -84,8 +84,9 @@ def _explain_return_value(problem: Problem, question: Question) -> list[str]:
         return [f"呼出しは全部で{len(returns)}回行われます。",
                 f"奥の呼出しから順に {_arrow(inner)} を返し、最後に返る {question.answer} が答えです。"]
 
+    named = question.detail.get("var")      # 返す変数の指定（設問の returns）。同じ値の別の変数を拾わないように
     for name, final in last.vars.items():
-        if format_value(final) != question.answer:
+        if (named and name != named) or format_value(final) != question.answer:
             continue
         history = _dedupe([s.vars[name] for s in result.steps
                            if s.depth == last.depth and s.proc == last.proc and name in s.vars])

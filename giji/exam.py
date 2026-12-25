@@ -86,7 +86,8 @@ def _options_for(question, template: Template, problem: Problem, rng, size: int)
         value = result.values_at(d["line"], d["var"])[d["pass"] - 1]
         return G._choices_var_at_line(value, d["line"], d["var"], d["pass"], result, rng, rule, size=size)
     if question.type == "return_value" and result.return_value is not None:
-        return G._choices_return_value(result.return_value, result, rng, rule, size=size)
+        return G._choices_return_value(result.return_value, result, rng, rule, size=size,
+                                       offer=_spec(template, "return_value").get("offer", ()))
     return None
 
 

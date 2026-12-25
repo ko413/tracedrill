@@ -10,7 +10,7 @@ from __future__ import annotations
 import random
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import yaml
@@ -32,7 +32,7 @@ _RESERVED_NAMES = {"result", "steps", "output_count"}
 _TEMPLATE_KEYS = {
     "id", "title", "level", "access", "tags", "array_base", "int_div",
     "max_steps", "description", "params", "constraints", "source", "call",
-    "quality", "questions", "explanation", "pace", "variant_of", "publish",
+    "quality", "questions", "explanation", "pace", "variant_of", "publish", "append",
 }
 PACES = ("standard", "long")
 # 繰返しの変数の初期化・更新は「その行の実行回数」に数えない
@@ -64,6 +64,7 @@ class Template:
     pace: str = "standard"      # standard=本試験と同じくらいの量 / long=じっくり追う長めの問題
     variant_of: str | None = None   # 同じアルゴリズムの別の版なら、元になるテンプレートの id
     publish: dict = field(default_factory=dict)   # 静的サイトでの問題数（indexed, extra）の上書き
+    append: dict = field(default_factory=dict)    # 今ある問題の後ろに足す問題の作り方（append_variant）
 
 
 @dataclass
@@ -199,8 +200,14 @@ def template_from_dict(data: dict, path: str = "") -> Template:
     if not isinstance(publish, dict) or set(publish) - {"indexed", "extra"}:
         raise TemplateError(f"publish には indexed と extra だけを書けます{where}")
 
+    append = data.get("append") or {}
+    if append:
+        order = str(append.get("order", ""))
+        if set(append) - {"order", "questions", "o", "x"} or not order or set(order) - {"o", "x"}:
+            raise TemplateError(f"append には order（o と x の並び）、questions、o、x を書いてください{where}")
+
     return Template(
-        pace=pace, variant_of=data.get("variant_of"), publish=publish,
+        append=append, pace=pace, variant_of=data.get("variant_of"), publish=publish,
         id=str(data["id"]), title=str(data["title"]), source=source,
         questions=questions, level=int(data.get("level", 1)),
         access=str(data.get("access", "free")), tags=list(data.get("tags") or []),
@@ -228,6 +235,22 @@ def load_templates(directory: str | Path) -> list[Template]:
             raise TemplateError(f"id「{t.id}」が {seen[t.id]} と {t.path} で重複しています")
         seen[t.id] = t.path
     return templates
+
+
+def append_variant(template: Template, kind: str) -> Template:
+    """今ある問題の後ろに足す問題を作るためのテンプレート。kind は append.order の1文字（o か x）。
+
+    元のテンプレートは変えないので、同じ seed で作られる今までの問題も変わらない。
+    params は名前ごとに置き換え、quality は足し、questions と explanation は書いてあれば置き換える。
+    """
+    change = template.append.get(kind) or {}
+    return replace(
+        template,
+        params={**template.params, **change.get("params", {})},
+        quality=template.quality + list(change.get("quality", [])),
+        questions=template.append.get("questions") or template.questions,
+        explanation=str(change.get("explanation") or template.explanation).strip(),
+    )
 
 
 # ---- 値の抽選と埋め込み ----
@@ -474,7 +497,7 @@ def _choices_var_at_line(value, line: int, var: str, nth: int, result: RunResult
 
 
 def _choices_return_value(value, result: RunResult, rng: random.Random,
-                          valid=None, size: int = 4) -> list | None:
+                          valid=None, size: int = 4, offer=()) -> list | None:
     returns = [s for s in result.steps if s.kind == "return"]
     history: list = []
     others: list = []
@@ -494,6 +517,8 @@ def _choices_return_value(value, result: RunResult, rng: random.Random,
     if isinstance(value, str):
         strings = [v for s in result.steps for v in s.vars.values() if isinstance(v, str)]
         tiers = [(history, 2), (strings, 3)]
+    if offer:
+        tiers = [(list(offer), len(offer))] + tiers
     return _build_choices(value, tiers, rng, valid=valid or _sign_rule(value), size=size)
 
 
@@ -516,8 +541,9 @@ def _question_return_value(spec, ctx) -> Question:
     else:
         raise TemplateError("return_value の設問ですが、戻り値も出力もありません")
     return Question("return_value", prompt, format_value(value),
-                    _choices_return_value(value, result, ctx["rng"], _domain_rule(spec, ctx)),
-                    ctx["source"])
+                    _choices_return_value(value, result, ctx["rng"], _domain_rule(spec, ctx),
+                                          offer=spec.get("offer", ())),
+                    ctx["source"], {"var": spec["returns"]} if spec.get("returns") else {})
 
 
 def _question_var_at_line(spec, ctx) -> Question:

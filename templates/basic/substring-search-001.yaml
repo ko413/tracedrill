@@ -48,3 +48,18 @@ questions:
 explanation: |
   i は text の中の「照合を始める位置」、j は pat の何文字目まで一致したかを表します。
   1文字でも違えば while を抜け、i を 1 つ進めて pat の先頭から比べ直します。j が pat の要素数を超えたら、全部一致したということです。戻り値は ${result} です。
+
+# 31番から足す問題。o＝見つかる、x＝見つからない。上の設定は今ある問題の作り方なので変えない
+append:
+  order: "oxoxoxxoox"
+  questions:
+    - {type: return_value, offer: [0], returns: i}
+    - {type: exec_count, line: cmp}
+    - {type: exec_count, line: adv}
+  o:
+    quality: ["result ≠ 0"]
+  x:
+    quality: ["result ＝ 0"]
+    explanation: |
+      i は text の中の「照合を始める位置」、j は pat の何文字目まで一致したかを表します。
+      どの開始位置でも pat の全部は一致しないので、for を最後まで繰り返して抜けます。戻り値は ${result} です。

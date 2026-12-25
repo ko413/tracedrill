@@ -44,3 +44,20 @@ questions:
 explanation: |
   先頭から1つずつ target と比べ、等しい要素が見つかるか、配列の終わりを過ぎるまで i を進めます。
   繰返しを抜けたとき、i が要素数以下なら見つかっています。ここでの戻り値は ${result} です。
+
+# 31番から足す問題。o＝見つかる、x＝見つからない。上の設定は今ある問題の作り方なので変えない
+append:
+  order: "xooxxoxoox"
+  questions:
+    - {type: return_value, domain: {index_of: data, extra: [0]}, offer: [0], returns: i}
+    - {type: exec_count, line: check}
+    - {type: var_at_line, line: next, var: i, pass: last}
+  o:
+    quality: ["result ≠ 0"]
+  x:
+    params:
+      target: {type: int, range: [1, 20]}
+    quality: ["result ＝ 0"]
+    explanation: |
+      先頭から1つずつ target と比べ、等しい要素が見つかるか、配列の終わりを過ぎるまで i を進めます。
+      target と等しい要素がないので、i が要素数 ＋ 1 になって繰返しを抜けます。戻り値は ${result} です。
