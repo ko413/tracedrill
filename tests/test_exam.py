@@ -84,3 +84,17 @@ def test_exam_question_is_stable_for_the_same_problem():
     first, second = build_exam(template, problem, 3), build_exam(template, problem, 3)
     assert (first.lead, first.body, first.choices, first.answer_index) == \
            (second.lead, second.body, second.choices, second.answer_index)
+
+
+@pytest.mark.parametrize("template_id, word, other", [
+    ("recursion-binary-001", "手続", "関数"),    # 宣言に戻り値の型がない
+    ("digit-sum-001", "関数", "手続"),           # 宣言に戻り値の型がある
+])
+def test_call_sentence_says_procedure_or_function_by_the_declared_return_type(template_id, word, other):
+    name = None
+    for _, problem, exam in exams(BY_ID[template_id], 12):
+        name = problem.call.split("(")[0]
+        text = "".join(exam.body)
+        assert f"{word} {name} を" in text
+        assert f"{other} {name}" not in text
+    assert name

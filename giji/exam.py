@@ -99,7 +99,10 @@ def _many(question, template, problem, rng) -> list | None:
 
 
 def _called(problem: Problem) -> str:
-    return f"関数 {_name(problem)} を {problem.call} として呼び出"
+    """呼び出す相手の呼び名は、宣言に戻り値の型があれば「関数」、なければ「手続」（本試験の書き分け）。"""
+    name = _name(problem)
+    kind = "関数" if parse_program(problem.source).procs[name].return_type else "手続"
+    return f"{kind} {name} を {problem.call} として呼び出"
 
 
 def _phrase(question, problem: Problem, blank: str) -> str:
@@ -272,7 +275,7 @@ def _program_blank(template, problem, rng, min_weight):
         # 戻り値のない手続は、出力の並びを手がかりにする
         shown_outputs = "，".join(format_value(v) for v in result.outputs)
         order = "の順に出力される" if len(result.outputs) > 1 else "が出力される"
-        fact = f"手続 {_name(problem)} を {problem.call} として呼び出すと，{shown_outputs} {order}。"
+        fact = f"{_called(problem)}すと，{shown_outputs} {order}。"
     return ExamQuestion(
         form="program_blank", lead=_lead(LEAD_PROGRAM, blanks),
         body=[comma(problem.description), fact], source=shown, markers={}, blanks=blanks,
