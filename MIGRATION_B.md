@@ -366,6 +366,9 @@ npx wrangler kv key delete --binding=MEMBERS "customer:（cus_…）" --remote
 
 `site.yaml` の `method` と `api_url` の2行を消して公開すれば A案に戻ります。サイトで入会した人がいる場合は、戻す前に Stripe で契約を止めて返金し、連絡します。
 
+`site.yaml` を戻したら、`python tools/members.py publish --month YYYY-MM --new-passphrase` を実行して、`site/members/keyring.json` を作り直してから公開します
+（`stripe` の間、鍵束は `private/` にあります。戻すと、全部の回の鍵が入った鍵束がまた公開されます）。
+
 ## 本番で起きたときの見るところ
 
 | 起きたこと | 見るところ・対処 |

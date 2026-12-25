@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from test_build import ROOT, run_build
+from test_build import ROOT, build, run_build
 
 if "GITHUB_ACTIONS" in os.environ:
     pytest.skip("公開後の確認の道具は、GitHub Actions では使いません", allow_module_level=True)
@@ -138,7 +138,13 @@ def serve(folder):
 def built(tmp_path_factory):
     if not (ROOT / "site" / "members" / "sample.json").exists():
         pytest.skip("site/members/ がまだありません")
-    code, dist = run_build(tmp_path_factory.mktemp("postdeploy-site"), analytics={"cloudflare_token": "dummy"})
+    # テストのサイトは合言葉の方式。本物の鍵束は使わず、ダミーを置く（stripe の間、リポジトリに鍵束はない）
+    members = tmp_path_factory.mktemp("postdeploy-members") / "members"
+    shutil.copytree(ROOT / "site" / "members", members, ignore=shutil.ignore_patterns("keyring.json", "single"))
+    (members / "keyring.json").write_text("{}", encoding="utf-8")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(build, "MEMBERS_DIR", members)
+        code, dist = run_build(tmp_path_factory.mktemp("postdeploy-site"), analytics={"cloudflare_token": "dummy"})
     assert code == 0
     return dist
 
@@ -204,3 +210,31 @@ def test_webkit_that_is_not_installed_is_explained_and_chrome_goes_on(built, chr
         server.shutdown()
     assert code == 0, out
     assert "playwright install webkit" in out and "[Chrome]" in out and "OK  [WebKit]" not in out
+
+
+@pytest.mark.parametrize("published", [False, True], ids=["404", "published"])
+def test_stripe_mode_is_ok_only_when_the_keyring_is_not_published(chrome, tmp_path, published):
+    from playwright.sync_api import sync_playwright
+
+    site = tmp_path / "site"
+    (site / "members").mkdir(parents=True)
+    (site / "members" / "index.html").write_text('<div data-member-api="https://api.example.com"></div>', encoding="utf-8")
+    if published:
+        (site / "members" / "keyring.json").write_text("{}", encoding="utf-8")
+    check = next(module for module in tool.load_checks() if module.__name__.endswith("012_keyring_not_published"))
+    results = []
+    server, base = serve(site)
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel="chrome")
+            ctx = tool.Context("Chrome", browser, tool.Network(base, 0), site, {}, tmp_path / "shots", results)
+            check.check(ctx)
+            ctx.close()
+            browser.close()
+    finally:
+        server.shutdown()
+    [(_, label, ok, message, _shot)] = results
+    assert "404" in label
+    assert ok is not published, message
+    if published:
+        assert "応答が 200" in message

@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import re
+import shutil
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -586,6 +587,13 @@ def test_stripe_mode_drops_the_passphrase_module(tmp_path, monkeypatch):
 
 
 def test_stripe_mode_does_not_publish_the_passphrase_keyring(tmp_path, monkeypatch):
+    # リポジトリには stripe の間は鍵束がないので、複製にダミーを置いて確かめる
+    public = tmp_path / "members-source"
+    shutil.copytree(ROOT / "site" / "members", public)
+    (public / "keyring.json").write_text("{}", encoding="utf-8")
+    (public / "single").mkdir(exist_ok=True)
+    (public / "single" / "mock-001.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(build, "MEMBERS_DIR", public)
     # 合言葉で開く鍵束（keyring.json と single/）は、サイトでの入会だけの方式では dist に出さない。ほかの会員向けファイルは出す
     dist, _ = _members_page(tmp_path / "s", monkeypatch, {"price": 980, "method": "stripe", "api_url": "https://api.drill.example"}) \
         if (tmp_path / "s").mkdir() is None else None

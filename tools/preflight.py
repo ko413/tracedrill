@@ -15,6 +15,7 @@
   8. Stripe などの秘密の値（sk_live_… whsec_… など）や .dev.vars が、コミットの対象に入っていない
   9. 公開するページ（content/）に、下書きの【　】や（公開前に記入）、「公開しない」の印が残っていない
  10. 表記のページ（content/）に本名・メールアドレスを書いていない（公開のビルドで GitHub の秘密の値から差し込む）
+ 11. 鍵束がコミットの対象に入っていない（合言葉の方式の site/members/ を除く）
 
 1つでも NG があれば、終了コード 1 で終わる。NG のままコミット・push しない。
 何も書き換えない（ビルドの出力先 dist/ を除く）。
@@ -28,6 +29,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 FROZEN = ("problems/", "site/members/data/")          # 既存のファイルを変えてはいけない場所
@@ -141,6 +144,32 @@ def check_service_secrets() -> list[str]:
     return problems
 
 
+def check_keyring() -> list[str]:
+    """鍵束（全部の回の鍵が入っている）が、コミットの対象になっていないか。
+    合言葉の方式のときだけ、site/members/ の鍵束は置いてよい。"""
+    config = yaml.safe_load((ROOT / "site.yaml").read_text(encoding="utf-8")) or {}
+    stripe = (config.get("members") or {}).get("method") == "stripe"
+    problems = []
+    for name in committable_files():
+        path = ROOT / name
+        if not path.is_file():
+            continue
+        public = name == "site/members/keyring.json" or name.startswith("site/members/single/")
+        if public:
+            if stripe:
+                problems.append(f"{name} は stripe 方式では公開しません（private/ に置き、git rm してください）")
+            continue
+        if path.suffix != ".json" or path.stat().st_size > 5_000_000:
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            continue
+        if isinstance(data, dict) and {"kdf", "salt", "ct"} <= data.keys():
+            problems.append(f"{name} は鍵束の形をしています（コミットしないでください）")
+    return problems
+
+
 def check_drafts() -> list[str]:
     """公開するページに、下書きの印が残っていないか（drafts/legal/ から content/ に移したときの埋め忘れ）。"""
     problems = []
@@ -217,6 +246,7 @@ def main(argv: list[str] | None = None) -> int:
         ("公開済みの問題・配布済みの模試を変更していない", check_frozen(changes)),
         ("private/ がコミットの対象になっていない", check_ignore()),
         ("合言葉・鍵がコミットの対象のファイルに入っていない", check_secrets()),
+        ("鍵束がコミットの対象に入っていない", check_keyring()),
         ("確認できていない書き方を使っていない", check_notation()),
         ("site.yaml を書き換えていない", [] if args.allow_site_yaml else check_site_yaml(changes)),
         ("外部サービスの秘密の値がコミットの対象に入っていない", check_service_secrets()),

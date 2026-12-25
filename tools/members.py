@@ -15,10 +15,16 @@
   private/        … 平文の中身、鍵、合言葉、先行公開中のテンプレート。**リポジトリに入れない**（.gitignore 済み）。
   site/members/   … 暗号化したファイルと目次だけ。こちらはコミットして公開する。
 
+鍵束（全部の回の鍵を合言葉で開くもの）の置き場は、site.yaml の members.method で決まる。
+  stripe            … private/keyring.json（公開しない。合言葉は画面にも出さない）
+  passphrase・both  … site/members/keyring.json（公開する）
+
 決まりごと（problems/ と同じ考え方）:
   - 一度作った模試・ドリル（private/bundles/*.json）は作り直さない。同じ名前があれば止まる。
   - 一度暗号化したファイル（site/members/data/*.json）も書き換えない。
   - 書き換えるのは、目次（index.json）と、合言葉で開く鍵束（keyring.json）だけ。
+  - 模試・ドリルの抽選には OS の乱数を使う。公開しているコードから、出た問題を再現できないようにするため。
+    作り直すと中身が変わるので、公開したファイルがある回は作り直さない。
 
 会員の確認方法（今は「合言葉」）に関係するのは keyring.json だけなので、
 Stripe などに移るときも、模試の中身と暗号化の仕組みはそのまま使える。
@@ -63,7 +69,10 @@ class MemberError(Exception):
 
 class Paths:
     def __init__(self, root: Path = ROOT, private: Path | None = None, public: Path | None = None,
-                 templates: Path | None = None, problems: Path | None = None, content: Path | None = None):
+                 templates: Path | None = None, problems: Path | None = None, content: Path | None = None,
+                 method: str | None = None):
+        config = root / "site.yaml"
+        self.method = method or (build.load_config(config)["members"]["method"] if config.exists() else "passphrase")
         self.private = private or root / "private"
         self.public = public or root / "site" / "members"
         self.templates = templates or root / "templates" / "basic"
@@ -77,9 +86,10 @@ class Paths:
         self.singles = self.private / "singles.json"        # 単品用の合言葉（模試の名前 → 合言葉と販売ページ）
         self.data = self.public / "data"
         self.index = self.public / "index.json"
-        self.keyring = self.public / "keyring.json"
+        keyrings = self.private if self.method == "stripe" else self.public
+        self.keyring = keyrings / "keyring.json"
         self.sample = self.public / "sample.json"
-        self.single = self.public / "single"                # 単品用の鍵束（その模試の鍵だけが入っている）
+        self.single = keyrings / "single"                  # 単品用の鍵束（その模試の鍵だけが入っている）
 
 
 # ---- 小道具 ----
@@ -90,7 +100,9 @@ def _read(path: Path, default):
 
 def _write(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    temporary = path.with_name(path.name + ".tmp")       # 書いている途中で止まっても、元のファイルを壊さない
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
 
 
 def _b64(raw: bytes) -> str:
@@ -206,9 +218,9 @@ def all_templates(paths: Paths, include_private: bool) -> list[Template]:
 
 
 def compose_mock(bundle_id: str, title: str, issued: str, templates: list[Template], used: set,
-                 count: int = MOCK_QUESTIONS, minutes: int = MOCK_MINUTES) -> dict:
-    """模試1回分。アルゴリズムが重ならないように選び、やさしい順に並べる。名前（id）が同じなら同じ選び方になる。"""
-    rng = random.Random(f"bundle:{bundle_id}")
+                 count: int = MOCK_QUESTIONS, minutes: int = MOCK_MINUTES, rng: random.Random | None = None) -> dict:
+    """模試1回分。アルゴリズムが重ならないように選び、やさしい順に並べる。rng を渡さなければ OS の乱数で選ぶ。"""
+    rng = rng or secrets.SystemRandom()
     groups = _groups(templates)
     rng.shuffle(groups)
     # 半分までは中級以上から先に選ぶ（やさしい問題ばかりにならないように）。残りは全体から。
@@ -229,7 +241,7 @@ def compose_mock(bundle_id: str, title: str, issued: str, templates: list[Templa
 
 
 def compose_drill(template: Template, issued: str, used: set, count: int = DRILL_QUESTIONS) -> dict:
-    rng = random.Random(f"bundle:early-{template.id}")
+    rng = secrets.SystemRandom()
     questions = []
     for number in range(1, count * 4):
         if len(questions) >= count:
@@ -251,6 +263,13 @@ def _save_new(path: Path, data: dict) -> None:
 
 # ---- コマンド ----
 
+def _refuse_if_published(paths: Paths, bundle_id: str) -> None:
+    """公開したファイルがある回は作り直さない（抽選し直すと、配布した中身と違うものになる）。"""
+    if (paths.data / f"{bundle_id}.json").exists():
+        raise MemberError(f"{bundle_id} は公開用のファイルがすでにあります。作り直しません。"
+                          "private/bundles/ に平文がなければ、控えから戻してください")
+
+
 def this_month() -> str:
     return datetime.date.today().strftime("%Y-%m")
 
@@ -260,7 +279,8 @@ def cmd_sample(paths: Paths, count: int = MOCK_QUESTIONS) -> dict:
     if paths.sample.exists():
         raise MemberError(f"{paths.sample} はすでにあります。サンプル模試は作り直しません")
     bundle = compose_mock("sample", f"サンプル模試：{MOCK_NAME}", this_month(),
-                          all_templates(paths, include_private=False), _used(paths), count=count)
+                          all_templates(paths, include_private=False), _used(paths), count=count,
+                          rng=random.Random("bundle:sample"))       # サンプルは平文で公開するので、今までどおりの選び方
     _save_new(paths.sample, bundle)
     return bundle
 
@@ -269,6 +289,7 @@ def cmd_mock(paths: Paths, month: str, count: int = MOCK_QUESTIONS) -> dict:
     existing = sorted(paths.bundles.glob("mock-*.json"))
     number = len(existing) + 1
     bundle_id = f"mock-{number:03d}"
+    _refuse_if_published(paths, bundle_id)
     title = f"第{number}回 {MOCK_NAME}"
     bundle = compose_mock(bundle_id, title, month, all_templates(paths, include_private=True),
                           _used(paths), count=count)
@@ -280,6 +301,7 @@ def cmd_early(paths: Paths, template_id: str, month: str) -> dict:
     templates = {t.id: t for t in all_templates(paths, include_private=True)}
     if template_id not in templates:
         raise MemberError(f"テンプレート {template_id} が見つかりません（private/templates/ に置いてください）")
+    _refuse_if_published(paths, f"early-{template_id}")
     bundle = compose_drill(templates[template_id], month, _used(paths))
     _save_new(paths.bundles / f"{bundle['id']}.json", bundle)
     return bundle
@@ -292,18 +314,31 @@ def cmd_publish(paths: Paths, month: str, new_passphrase: bool = False) -> dict:
         raise MemberError("private/bundles/ に模試がありません。先に mock か early を実行してください")
     keys = _read(paths.keys, {})
     released = _read(paths.released, {})
+    # 何も書く前に、公開済みの回と平文の控えが同じかを確かめる
+    for bundle in bundles:
+        target = paths.data / f"{bundle['id']}.json"
+        if not target.exists():
+            continue
+        if bundle["id"] not in keys:
+            raise MemberError(f"{target} はあるのに鍵が private/keys.json にありません。private/ を復元してください")
+        try:
+            published = json.loads(decrypt(base64.b64decode(keys[bundle["id"]]), _read(target, {})).decode("utf-8"))
+        except Exception:
+            raise MemberError(f"{target} を開けません（壊れているか、鍵が違います）。private/ を控えから戻してください。"
+                              "まだコミットしていないファイルなら、消してやり直せます") from None
+        if published != bundle:
+            raise MemberError(f"{bundle['id']}: 公開済みのファイルと private/bundles/ の中身が違います。"
+                              "配布した回は書き換えません。private/bundles/ を控えから戻してください")
+    for bundle in bundles:
+        keys.setdefault(bundle["id"], _b64(os.urandom(32)))
+    _write(paths.keys, keys)      # 暗号化より先に鍵を保存する（途中で止まっても、同じ鍵でやり直せる）
     added = []
     for bundle in bundles:
         target = paths.data / f"{bundle['id']}.json"
-        if bundle["id"] not in keys:
-            if target.exists():
-                raise MemberError(f"{target} はあるのに鍵が private/keys.json にありません。private/ を復元してください")
-            keys[bundle["id"]] = _b64(os.urandom(32))
         if not target.exists():
             plain = json.dumps(bundle, ensure_ascii=False).encode("utf-8")
             build.save_new_json(target, encrypt(base64.b64decode(keys[bundle["id"]]), plain))
             added.append(bundle["id"])
-    _write(paths.keys, keys)
 
     write_index(paths, bundles, month)
 
@@ -508,7 +543,8 @@ def cmd_status(paths: Paths) -> list[str]:
     lines = []
     state = _read(paths.passphrase, {"current": None})
     current = state["current"]
-    lines.append(f"合言葉: {current['passphrase']}（{current['month']} 分）" if current else "合言葉: まだありません")
+    shown = "（stripe 方式では表示しません）" if paths.method == "stripe" else current and current["passphrase"]
+    lines.append(f"合言葉: {shown}（{current['month']} 分）" if current else "合言葉: まだありません")
     for path in sorted(paths.bundles.glob("*.json")):
         bundle = json.loads(path.read_text(encoding="utf-8"))
         mark = "公開用に暗号化済み" if (paths.data / path.name).exists() else "未公開（publish を実行）"
@@ -517,7 +553,8 @@ def cmd_status(paths: Paths) -> list[str]:
     lines.append("先行公開中（まだ無料公開していない）テンプレート: " + ("、".join(waiting) or "なし"))
     lines.append("サンプル模試: " + ("あり" if paths.sample.exists() else "なし（sample を実行）"))
     for bundle_id, entry in sorted(_read(paths.singles, {}).items()):
-        lines.append(f"単品用の合言葉: {bundle_id}  {entry['passphrase']}  販売ページ: {entry.get('url') or '未設定'}")
+        word = "（表示しません）" if paths.method == "stripe" else entry["passphrase"]
+        lines.append(f"単品用の合言葉: {bundle_id}  {word}  販売ページ: {entry.get('url') or '未設定'}")
     return lines
 
 
@@ -566,12 +603,17 @@ def main(argv: list[str] | None = None) -> int:
             result = cmd_publish(paths, args.month, args.new_passphrase)
             site = build.load_config(ROOT / "site.yaml")
             print(f"公開用ファイル: 全{result['total']}件（今回追加 {len(result['added'])}件: {'、'.join(result['added']) or 'なし'}）")
+            if paths.method == "stripe":
+                print("このあと: OPERATIONS.md「4. 毎月の作業」の C（確かめる）から順に進めてください")
+                return 0
             print("合言葉は" + ("新しくなりました。" if result["changed"] else "前回と同じです。"))
             print("---- note の会員限定記事に貼る文面 ----")
             print(note_text(result, site["base_url"] + site["base_path"]))
             print("----")
             print("このあと: python build.py --frozen → site/members/ をコミットして push")
         elif args.command == "single":
+            if paths.method == "stripe":
+                raise MemberError("stripe 方式では、単品の合言葉は使いません")
             result = cmd_single(paths, args.bundle_id, args.url, args.new_passphrase)
             site = build.load_config(ROOT / "site.yaml")
             title = _read(paths.bundles / f"{args.bundle_id}.json", {}).get("title", args.bundle_id)

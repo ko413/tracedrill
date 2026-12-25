@@ -49,7 +49,7 @@ def paths(tmp_path):
     for name in ("loop-sum-001", "digit-sum-001", "max-index-001", "tally-001"):
         shutil.copy(ROOT / "templates" / "basic" / f"{name}.yaml", public_templates)
     p = members.Paths(private=tmp_path / "private", public=tmp_path / "public",
-                      templates=public_templates, problems=tmp_path / "problems", content=tmp_path / "content")
+                      templates=public_templates, problems=tmp_path / "problems", content=tmp_path / "content", method="passphrase")
     p.private_templates.mkdir(parents=True)
     (p.private_templates / "secret-sum-001.yaml").write_text(PRIVATE_TEMPLATE, encoding="utf-8")
     return p
@@ -64,7 +64,7 @@ def test_sample_uses_public_templates_only_and_is_plaintext(paths):
         members.cmd_sample(paths, count=4)
 
 
-def test_mock_is_deterministic_numbered_and_never_repeats_a_question(paths):
+def test_mock_is_numbered_and_never_repeats_a_question(paths):
     first = members.cmd_mock(paths, "2026-11", count=5)
     second = members.cmd_mock(paths, "2026-11", count=5)
     assert (first["id"], second["id"]) == ("mock-001", "mock-002")
@@ -260,3 +260,111 @@ def test_check_passes_on_a_good_publish_and_catches_problems(paths):
     (paths.data / "mock-001.json").write_text((paths.data / "mock-002.json").read_text(encoding="utf-8"), encoding="utf-8")
     with pytest.raises(members.MemberError):               # 暗号化ファイルが壊れている・入れ替わっている
         members.cmd_check(paths)
+
+
+def _stripe(paths):
+    """同じ一時フォルダを、サイトでの入会だけの方式（stripe）として扱う。"""
+    other = members.Paths(private=paths.private, public=paths.public, templates=paths.templates,
+                          problems=paths.problems, content=paths.content, method="stripe")
+    return other
+
+
+def _files(*folders):
+    return {p: p.read_bytes() for folder in folders for p in folder.rglob("*") if p.is_file()}
+
+
+def test_method_is_read_from_site_yaml(tmp_path):
+    (tmp_path / "site.yaml").write_text("members:\n  method: stripe\n", encoding="utf-8")
+    stripe = members.Paths(root=tmp_path)
+    assert stripe.keyring == tmp_path / "private" / "keyring.json" and stripe.single == tmp_path / "private" / "single"
+    (tmp_path / "site.yaml").write_text("members:\n  method: passphrase\n", encoding="utf-8")
+    assert members.Paths(root=tmp_path).keyring == tmp_path / "site" / "members" / "keyring.json"
+
+
+def test_stripe_mode_keeps_the_keyring_out_of_the_public_folder(paths):
+    stripe = _stripe(paths)
+    members.cmd_mock(stripe, "2027-01", count=5)
+    members.cmd_publish(stripe, "2027-01")
+    assert (stripe.private / "keyring.json").exists() and not (stripe.public / "keyring.json").exists()
+    assert members.cmd_check(stripe)
+
+
+@pytest.mark.parametrize("make", [lambda p: members.cmd_mock(p, "2027-01", count=5),
+                                  lambda p: members.cmd_early(p, "secret-sum-001", "2027-01")], ids=["mock", "early"])
+def test_new_rounds_cannot_be_rebuilt_from_the_same_inputs(paths, make):
+    first = make(paths)
+    shutil.rmtree(paths.bundles)                                   # 同じ入力・同じ回の名前で、もう一度
+    second = make(paths)
+    assert first["id"] == second["id"]
+    assert [(q["source"], q["call"]) for q in first["questions"]] != [(q["source"], q["call"]) for q in second["questions"]]
+
+
+@pytest.mark.parametrize("bundle_id,make", [
+    ("mock-001", lambda p: members.cmd_mock(p, "2027-01", count=5)),
+    ("early-secret-sum-001", lambda p: members.cmd_early(p, "secret-sum-001", "2027-01"))], ids=["mock", "early"])
+def test_a_published_round_is_not_recreated_when_its_plaintext_is_missing(paths, bundle_id, make):
+    make(paths)
+    members.cmd_publish(paths, "2027-01")
+    (paths.bundles / f"{bundle_id}.json").unlink()
+    before = _files(paths.private, paths.public)
+    with pytest.raises(members.MemberError, match="控えから"):
+        make(paths)
+    assert _files(paths.private, paths.public) == before
+
+
+def test_publish_stops_without_writing_when_plaintext_differs_from_the_published_file(paths):
+    members.cmd_mock(paths, "2027-01", count=5)
+    members.cmd_publish(paths, "2027-01")
+    plain = paths.bundles / "mock-001.json"
+    bundle = json.loads(plain.read_text(encoding="utf-8"))
+    bundle["title"] = "作り直した回"
+    plain.write_text(json.dumps(bundle, ensure_ascii=False), encoding="utf-8")
+    members.cmd_mock(paths, "2027-01", count=5)                    # まだ暗号化していない回があっても
+    before = _files(paths.private, paths.public)
+    with pytest.raises(members.MemberError, match="違います"):
+        members.cmd_publish(paths, "2027-02")
+    assert _files(paths.private, paths.public) == before
+
+
+def test_publish_can_be_rerun_after_failing_halfway(paths, monkeypatch):
+    members.cmd_mock(paths, "2027-01", count=5)
+    members.cmd_publish(paths, "2027-01")
+    old = (paths.data / "mock-001.json").read_bytes()
+    members.cmd_mock(paths, "2027-02", count=5)
+    members.cmd_early(paths, "secret-sum-001", "2027-02")
+    real, calls = members.build.save_new_json, []
+
+    def fail_on_second(path, data):
+        calls.append(path)
+        if len(calls) == 2:
+            raise OSError("途中で失敗")
+        real(path, data)
+
+    monkeypatch.setattr(members.build, "save_new_json", fail_on_second)
+    with pytest.raises(OSError):
+        members.cmd_publish(paths, "2027-02")
+    written = calls[0].read_bytes()
+    monkeypatch.setattr(members.build, "save_new_json", real)
+    members.cmd_publish(paths, "2027-02")
+    assert (paths.data / "mock-001.json").read_bytes() == old and calls[0].read_bytes() == written
+    assert members.cmd_check(paths)
+
+
+@pytest.mark.parametrize("command", [["publish", "--month", "2027-01"], ["status"]], ids=["publish", "status"])
+def test_stripe_mode_never_prints_the_passphrase(paths, monkeypatch, capsys, command):
+    stripe = _stripe(paths)
+    members.cmd_mock(stripe, "2027-01", count=5)
+    members.cmd_publish(stripe, "2027-01")
+    passphrase = json.loads(stripe.passphrase.read_text(encoding="utf-8"))["current"]["passphrase"]
+    monkeypatch.setattr(members, "Paths", lambda *a, **k: stripe)
+    assert members.main(command) == 0
+    out = capsys.readouterr().out
+    assert passphrase not in out and passphrase.replace("-", "") not in out
+
+
+def test_this_repository_does_not_keep_the_keyring_public_in_stripe_mode():
+    """CI は preflight を実行しないので、ここで公開を止める。"""
+    if members.build.load_config(ROOT / "site.yaml")["members"]["method"] != "stripe":
+        pytest.skip("合言葉の方式では、鍵束を公開する")
+    assert not (ROOT / "site" / "members" / "keyring.json").exists()
+    assert not (ROOT / "site" / "members" / "single").exists()

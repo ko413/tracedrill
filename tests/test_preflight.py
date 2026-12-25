@@ -142,3 +142,20 @@ def test_a_table_row_about_email_in_the_privacy_policy_is_not_mistaken_for_the_c
 
 def test_legal_pages_of_this_repository_hold_no_name_or_email():
     assert preflight.check_legal_secrets() == []
+
+
+RING = json.dumps({"kdf": "PBKDF2-SHA256", "salt": "c2FsdA==", "iv": "aXY=", "ct": "Y3Q=", "iter": 1})
+
+
+def test_keyring_in_the_public_folder_is_caught_only_in_stripe_mode(repo):
+    (repo / "site" / "members" / "keyring.json").write_text(RING, encoding="utf-8")
+    assert preflight.check_keyring() == []                                   # 合言葉の方式では置く
+    (repo / "site.yaml").write_text("members:\n  method: stripe\n", encoding="utf-8")
+    assert any("site/members/keyring.json" in p for p in preflight.check_keyring())
+
+
+def test_keyring_shaped_file_anywhere_else_is_caught(repo):
+    (repo / "private" / "keyring.json").write_text(RING, encoding="utf-8")   # .gitignore 済みなのでよい
+    assert preflight.check_keyring() == []
+    (repo / "copy.json").write_text(RING, encoding="utf-8")
+    assert any("copy.json" in p for p in preflight.check_keyring())
