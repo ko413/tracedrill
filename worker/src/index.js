@@ -24,12 +24,14 @@
      event:<evt_…>               処理済みの Webhook（7日で消える）
      ratelimit:<メールのハッシュ> ログイン用メールの送りすぎ防止（2分で消える）
      keytable                    鍵の表（private/keys.json の中身）
+     loginfail:<日付 UTC>        ログイン用メールを送れなかった回数と理由（30日で消える）
 */
 
 const TOKEN_TTL = 15 * 60;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 const EVENT_TTL = 7 * 24 * 60 * 60;
 const RATE_TTL = 120;
+const FAILURE_TTL = 30 * 24 * 60 * 60;
 const STALE_AFTER = 12 * 60 * 60;          // これより古い状態は、鍵を渡す前に Stripe で確かめ直す
 const SIGNATURE_TOLERANCE = 5 * 60;
 const ACTIVE = ['active', 'trialing'];     // 模試を開ける状態。past_due（支払い失敗）は開けない
@@ -342,26 +344,54 @@ async function webhook(env, request) {
   return new Response('ok');
 }
 
-// ログイン用のリンクをメールで送る。会員でなくても同じ返事を返す（誰が会員かを外から調べられないように）
-async function login(env, request) {
+// ログイン用のリンクを頼む。返事はメールアドレスの形だけで決め、会員の確認と送信は返事の後で行う。
+// 返事の文面・時間・エラーから、誰が会員かを調べられないようにするため
+async function login(env, request, ctx) {
   const body = await request.json().catch(() => ({}));
   const email = normalizeEmail(body.email);
-  const same = json(env, { ok: true });
   if (!email) return json(env, { error: 'bad_email' }, 400);
-  const hash = await sha256(email);
-  const member = await kvGet(env, `member:${hash}`);
-  if (!member) return same;                                        // 会員でない：何も書かず、何も送らない
-  const access = entitlement(member);
-  const known = access.all || access.singles.length > 0 || Object.keys(member.customers).length > 0;
-  if (!known) return same;
-  if (await env.MEMBERS.get(`ratelimit:${hash}`)) return same;      // 送ったばかり
-  const token = randomToken();
-  await env.MEMBERS.put(`ratelimit:${hash}`, '1', { expirationTtl: RATE_TTL });
-  await env.MEMBERS.put(`token:${await sha256(token)}`, hash, { expirationTtl: TOKEN_TTL });
-  // リンクの行き先はサイト。ページのスクリプトが番号を POST して初めて使われる
-  // （メールの安全確認がリンクを先に開いても、番号は消費されない）
-  await sendLoginMail(env, email, `${env.SITE_URL.replace(/\/$/, '')}/members/?login=${token}`);
-  return same;
+  ctx.waitUntil(sendLoginLink(env, email));
+  return json(env, { ok: true });
+}
+
+async function sendLoginLink(env, email) {
+  let stage = 'lookup';                                            // どこで失敗したか（記録に使う）
+  let hash;
+  try {
+    hash = await sha256(email);
+    const member = await kvGet(env, `member:${hash}`);
+    if (!member) return;                                           // 会員でない：何も書かず、何も送らない
+    const access = entitlement(member);
+    const known = access.all || access.singles.length > 0 || Object.keys(member.customers).length > 0;
+    if (!known) return;
+    if (await env.MEMBERS.get(`ratelimit:${hash}`)) return;        // 送ったばかり
+    const token = randomToken();
+    stage = 'save';
+    await env.MEMBERS.put(`ratelimit:${hash}`, '1', { expirationTtl: RATE_TTL });
+    await env.MEMBERS.put(`token:${await sha256(token)}`, hash, { expirationTtl: TOKEN_TTL });
+    // リンクの行き先はサイト。ページのスクリプトが番号を POST して初めて使われる
+    // （メールの安全確認がリンクを先に開いても、番号は消費されない）
+    stage = 'send';
+    await sendLoginMail(env, email, `${env.SITE_URL.replace(/\/$/, '')}/members/?login=${token}`);
+  } catch (error) {
+    await recordLoginFailure(env, stage, error);
+    // 送れていないので、2分を待たずに送り直せるようにする
+    if (stage === 'send') await env.MEMBERS.delete(`ratelimit:${hash}`).catch(() => {});
+  }
+}
+
+// 失敗を、ログと KV に残す。エラーの文面にはメールアドレスが混ざりうるので、そのままは書かない
+async function recordLoginFailure(env, stage, error) {
+  const reason = stage !== 'send' ? error.name
+    : /^mail \d+$/.test(error.message) ? error.message : 'mail network';
+  console.error(`login ${stage} failed: ${reason}`);
+  const key = `loginfail:${new Date(Date.now()).toISOString().slice(0, 10)}`;
+  try {
+    const before = await kvGet(env, key);
+    await kvPut(env, key, { count: (before ? before.count : 0) + 1, stage, reason, at: now() }, FAILURE_TTL);
+  } catch (e) {
+    console.error('login failure record not saved');
+  }
 }
 
 async function session(env, request) {
@@ -434,7 +464,7 @@ const ROUTES = {
 };
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
       if (request.method === 'POST' && url.pathname === '/webhook') return await webhook(env, request);
@@ -450,7 +480,7 @@ export default {
       if (request.method === 'POST' && request.headers.get('Origin') !== siteOrigin(env)) {
         return json(env, { error: 'forbidden' }, 403);
       }
-      return await handler(env, request);
+      return await handler(env, request, ctx);
     } catch (error) {
       console.error(`${request.method} ${url.pathname}: ${error && error.message}`);   // 秘密の値やメールアドレスは書かない
       if (url.pathname === '/webhook') return new Response('error', { status: 500 });   // Stripe が送り直す

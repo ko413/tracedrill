@@ -374,7 +374,8 @@ npx wrangler kv key delete --binding=MEMBERS "customer:（cus_…）" --remote
 | 起きたこと | 見るところ・対処 |
 |---|---|
 | 入会したのに開かない | Stripe の「Webhook」の失敗。`STRIPE_WEBHOOK_SECRET` が本番の値か。鍵の表を置いたか |
-| ログインのメールが届かない | Resend の記録、ドメインの認証、迷惑メール。同じ宛先には2分に1通まで |
+| ログインのメールが届かない | 下の「送れなかった記録」、Resend の記録、ドメインの認証、迷惑メール。同じ宛先には2分に1通まで |
+| 送れなかった記録を見る（画面には出ないので、ここで確かめる） | `cd worker` のあと `npx wrangler kv key list --binding=MEMBERS --prefix=loginfail: --remote`。`[]` なら失敗なし。日付（UTC）があれば `npx wrangler kv key get --binding=MEMBERS "loginfail:YYYY-MM-DD" --remote` で回数と理由（30日で消える）。KV に書けないときの失敗は、管理画面の Workers のログにだけ残る |
 | 決済ページが開かない | `PLANS` の価格 ID が本番のものか。キーの権限 |
 | Workers の記録を見たい | `cd worker` のあと `npx wrangler tail`（秘密の値とメールアドレスは記録に出さない作りです） |
 

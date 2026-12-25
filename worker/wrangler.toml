@@ -18,3 +18,11 @@ PLANS = '{"member": {"price": "price_1UoJkmAT9N9LPE4HQ4xFHyeD", "mode": "subscri
 [[routes]]
 pattern = "api.tracedrill.com"
 custom_domain = true
+
+# Workers のログ（管理画面の Observability で見る。無料プランの保存は最大7日）。
+# 呼び出しの記録は IP などを含みうるので残さず、コードの console の出力だけを残す
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false

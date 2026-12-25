@@ -78,8 +78,11 @@ async function encryptBundles() {
   const api = await listen(async (request, response) => {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
+    const later = [];                     // 返事の後の処理（ctx.waitUntil）。テストでは、終わってから返して順番を固定する
     const answer = await worker.fetch(new Request(`http://localhost${request.url}`, {
-      method: request.method, headers: request.headers, body: chunks.length ? Buffer.concat(chunks) : undefined }), env);
+      method: request.method, headers: request.headers, body: chunks.length ? Buffer.concat(chunks) : undefined }), env,
+      { waitUntil: (promise) => later.push(promise) });
+    await Promise.all(later);
     response.writeHead(answer.status, Object.fromEntries(answer.headers));
     response.end(Buffer.from(await answer.arrayBuffer()));
   }, 0);

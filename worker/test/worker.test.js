@@ -89,12 +89,15 @@ process.on('exit', () => { globalThis.fetch = realFetch; Date.now = realNow; });
 
 // ---- 道具 ----
 
-function call(method, path, { body, cookie, origin = SITE, headers = {} } = {}) {
+function call(method, path, { body, cookie, origin = SITE, headers = {}, settle = true } = {}) {
   const init = { method, headers: { ...headers } };
   if (origin) init.headers.Origin = origin;
   if (cookie) init.headers.Cookie = cookie;
   if (body !== undefined) { init.body = typeof body === 'string' ? body : JSON.stringify(body); init.headers['Content-Type'] = 'application/json'; }
-  return worker.fetch(new Request(API + path, init), env);
+  const later = [];                       // 返事の後に続く処理（ctx.waitUntil）
+  const response = worker.fetch(new Request(API + path, init), env, { waitUntil: (p) => later.push(p) });
+  if (!settle) return { response, later };
+  return response.then(async (answer) => { await Promise.all(later); return answer; });
 }
 
 function sign(payload, secret = WEBHOOK_SECRET, at = clock) {
@@ -558,4 +561,82 @@ test('解約の予約が cancel_at で届いても、「○月○日まで」と
   assert.equal(status, 200);                                   // 支払い済みの期間は開ける
   assert.equal(body.status.cancels, true);
   assert.equal(body.status.period_end, until);
+});
+
+// ---- /login：返事の時間とエラーから、会員かどうかが分からない ----
+
+const soon = (promise) => Promise.race([promise, new Promise((r) => setTimeout(() => r('返事が来ない'), 200))]);
+
+// console.error に出た内容を集めながら実行する
+async function logged(run) {
+  const lines = [], real = console.error;
+  console.error = (...parts) => lines.push(parts.join(' '));
+  try { await run(); } finally { console.error = real; }
+  return lines;
+}
+
+const failures = () => kv.keys('loginfail:').map((k) => JSON.parse(kv.map.get(k).value));
+
+async function answerOf(email) {
+  const response = await call('POST', '/login', { body: { email } });
+  return [response.status, await response.text()];
+}
+
+test('/login は、会員の確認もメール送信も待たずに返事をする', async () => {
+  await join();
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const realGet = kv.get.bind(kv);
+  kv.get = async (key) => { await gate; return realGet(key); };
+  for (const email of ['taro@example.com', 'nobody@example.com']) {
+    const { response, later } = call('POST', '/login', { body: { email }, settle: false });
+    const answer = await soon(response);
+    assert.notEqual(answer, '返事が来ない', email);
+    assert.equal(answer.status, 200);
+    assert.equal(later.length, 1);
+  }
+  assert.equal(mails.length, 0);
+  release();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(mails.length, 1);
+});
+
+for (const [name, broken, reason] of [
+  ['送信サービスがエラーを返す', async () => reply({ message: 'taro@example.com は送れません' }, 422), 'mail 422'],
+  ['送信サービスにつながらない', async () => { throw new TypeError('connect failed taro@example.com'); }, 'mail network'],
+]) {
+  test(`${name}：返事は会員でない人と同じ。記録を残し、すぐ送り直せる`, async () => {
+    await join();
+    const stranger = await answerOf('nobody@example.com');
+    globalThis.fetch = async (input, init) => (String(input).includes('api.resend.com') ? broken() : fakeFetch(input, init));
+    let member;
+    const lines = await logged(async () => { member = await answerOf('taro@example.com'); await answerOf('taro@example.com'); });
+    assert.deepEqual(member, stranger);
+    const [record] = failures();
+    assert.deepEqual([record.count, record.stage, record.reason], [2, 'send', reason]);
+    const written = JSON.stringify([...kv.map]) + lines.join('\n');
+    assert.ok(!written.includes('taro'), 'メールアドレスが記録に残っている');
+    assert.ok(lines.some((line) => line.includes(reason)));
+    globalThis.fetch = fakeFetch;
+    await answerOf('taro@example.com');                      // 2分を待たない
+    assert.equal(mails.length, 1);
+  });
+}
+
+test('KV に書けなくても返事は同じ。記録も書けないときは、ログには残る', async () => {
+  await join();
+  const stranger = await answerOf('nobody@example.com');
+  kv.put = async () => { throw new Error('KV put failed: 429 for member:taro@example.com'); };
+  let member;
+  const lines = await logged(async () => { member = await answerOf('taro@example.com'); });
+  assert.deepEqual(member, stranger);
+  assert.equal(mails.length, 0);
+  assert.ok(lines.some((line) => line.includes('login save failed')));
+  assert.ok(!lines.join('\n').includes('taro'));
+});
+
+test('送信がうまくいけば、失敗の記録は作らない', async () => {
+  await join();
+  await signIn();
+  assert.deepEqual(failures(), []);
 });
