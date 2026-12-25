@@ -938,17 +938,15 @@
   setMode(initial);
 })();
 
-/* メニューの「今いるページ」：トップは、一覧（#algorithms、#level-1 など）にいる間だけ「アルゴリズム」を強調する */
+/* 上のメニュー（幅1024px未満）：トップは、一覧（#algorithms、#level-1 など）にいる間だけ「アルゴリズム」を強調する。
+   左のメニューは、下のスクロールに合わせるコードが受け持つ */
 (function () {
   if (!document.getElementById('algorithms')) return;
-  var home = document.querySelector('.side-nav [data-nav="home"]');
-  if (!home) return;
+  var link = document.querySelector('.site-header [data-nav="algo"]');
+  if (!link) return;
   function mark() {
-    var inList = /^#(algorithms|level-)/.test(window.location.hash);
-    Array.prototype.forEach.call(document.querySelectorAll('[data-nav="algo"]'), function (link) {
-      if (inList) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current');
-    });
-    if (inList) home.removeAttribute('aria-current'); else home.setAttribute('aria-current', 'page');
+    if (/^#(algorithms|level-)/.test(window.location.hash)) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
   }
   window.addEventListener('hashchange', mark);
   mark();
@@ -996,4 +994,98 @@
   select(0);
   window.addEventListener('hashchange', openTarget);
   openTarget();
+})();
+
+// トップの左のメニュー：見ている部分の項目を選ぶ（ページそのもの＝ホームは "page"、ほかは "location"）
+(function () {
+  var nav = document.querySelector('.is-home .side-nav');
+  if (!nav) return;
+  var items = [{ key: 'home' }];                       // メニューとページは同じ並び
+  [['mock', '.home-mock'], ['algo', '#algorithms'], ['guide', '.home-guides']].forEach(function (pair) {
+    var section = document.querySelector(pair[1]);
+    if (section && nav.querySelector('[data-nav="' + pair[0] + '"]')) items.push({ key: pair[0], section: section });
+  });
+  var algorithms = document.getElementById('algorithms');
+  var current = 0, lastY = window.scrollY, waiting = false;
+  var pin = null;                                      // 「アルゴリズム」へ移ったあと、次に動かすまで選んだままにする
+
+  function scrollLimit() { return Math.max(0, document.documentElement.scrollHeight - window.innerHeight); }
+  function show(index) {
+    current = index;
+    items.forEach(function (item, i) {
+      var link = nav.querySelector('[data-nav="' + item.key + '"]');
+      var value = i === index ? (i ? 'location' : 'page') : null;
+      if (link.getAttribute('aria-current') === value) return;
+      if (value) link.setAttribute('aria-current', value); else link.removeAttribute('aria-current');
+    });
+  }
+  // 今のスクロール位置の項目。切り替える位置は、見出しが画面の上から3割に来るところ。
+  // 画面が高くてスクロールできる量が少ないときも、どの項目も飛ばないように、間をあけて並べ直す
+  function at(y) {
+    var limit = scrollLimit();
+    if (y <= 1) return 0;
+    if (y >= limit - 2) return items.length - 1;
+    var last = items.length - 1, gap = Math.min(120, limit / last), from = 0, found = 0;
+    for (var i = 1; i <= last; i++) {
+      var top = items[i].section.getBoundingClientRect().top + window.scrollY;
+      from = Math.min(Math.max(top - window.innerHeight * 0.3, from + gap), limit - (last - i) * gap);
+      if (y >= from) found = i;
+    }
+    return found;
+  }
+  function update() {
+    var y = window.scrollY, moved = y - lastY;
+    waiting = false;
+    if (pin) {
+      if (pin.y === null || Math.abs(y - pin.y) <= 2) return;
+      pin = null;
+    }
+    lastY = y;
+    var next = at(y);
+    // 下へ動かしている間は前の項目に、上へ動かしている間は後ろの項目に戻らない（ちらつきを防ぐ）
+    if (moved > 0) next = Math.max(next, current); else if (moved < 0) next = Math.min(next, current);
+    show(next);
+  }
+  function schedule() {
+    if (!waiting) { waiting = true; window.requestAnimationFrame(update); }
+  }
+  function algoIndex() {
+    return items.map(function (item) { return item.key; }).indexOf('algo');
+  }
+  function toList() { return /^#(algorithms|level-)/.test(window.location.hash) && algoIndex() >= 0; }
+  // /#algorithms（#level-1 なども）へ移ったとき。画面が高いと一覧がいちばん下まで来るだけなので、位置ではなく行き先で選ぶ
+  function follow() {
+    if (!toList()) return;
+    var mine = pin = { y: null };
+    show(algoIndex());
+    window.requestAnimationFrame(function () {
+      if (pin !== mine) return;
+      var margin = parseFloat(window.getComputedStyle(algorithms).scrollMarginTop) || 0;
+      var anchor = Math.min(scrollLimit(), algorithms.getBoundingClientRect().top + window.scrollY - margin);
+      lastY = window.scrollY;
+      if (Math.abs(lastY - anchor) <= 4) { pin.y = lastY; return; }
+      pin = null;                                      // 「戻る」などで、別の位置が復元されたとき
+      show(at(lastY));
+    });
+  }
+
+  nav.addEventListener('click', function (event) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || !event.target.closest('[data-nav="algo"]')) return;
+    var mine = pin = { y: null };
+    show(algoIndex());
+    window.requestAnimationFrame(function () { if (pin === mine) pin.y = lastY = window.scrollY; });
+  });
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', function () {
+    // 大きさが変わって位置がずれても、利用者が動かしたわけではないので、選んだままにする
+    if (!pin) schedule(); else if (pin.y !== null) pin.y = lastY = window.scrollY;
+  });
+  window.addEventListener('hashchange', follow);
+  if (toList()) {
+    pin = { y: null };                                 // 読み込みの途中で、ほかの項目を光らせない
+    show(algoIndex());
+    if (document.readyState === 'complete') follow(); else window.addEventListener('load', follow);
+  } else {
+    show(at(lastY));
+  }
 })();

@@ -44,18 +44,18 @@
 <nav class="side-nav" aria-label="メニュー">
   <a class="side-brand" href="{{ url('/') }}">{{ site.name }}</a>
   {{ side_link('home', '/', '/', 'ホーム') }}
+  {% if has_mock_nav %}{{ side_link('mock', '/mock/sample/', '/mock/', '模試') }}{% endif %}
   {{ side_link('algo', '/#algorithms', '/algo/', 'アルゴリズム') }}
   {{ side_link('guide', '/guide/', '/guide/', '読み方ガイド') }}
-  {% if has_mock_nav %}{{ side_link('mock', '/mock/sample/', '/mock/', '模試') }}{% endif %}
   {% if has_members_nav %}{{ side_link('member', '/members/', '/members/', '会員') }}{% endif %}
 </nav>
 {% endblock %}
 <header class="site-header">
   <a class="brand" href="{{ url('/') }}">{{ site.name }}</a>
   <nav>
+    {% if has_mock_nav %}<a data-nav="mock" href="{{ url('/mock/sample/') }}"{{ current('/mock/') }}>模試</a>{% endif %}
     <a data-nav="algo" href="{{ url('/') }}#algorithms"{{ current('/algo/') }}>アルゴリズム</a>
     <a data-nav="guide" href="{{ url('/guide/') }}"{{ current('/guide/') }}>読み方ガイド</a>
-    {% if has_mock_nav %}<a data-nav="mock" href="{{ url('/mock/sample/') }}"{{ current('/mock/') }}>模試</a>{% endif %}
     {% if has_members_nav %}<a data-nav="member" href="{{ url('/members/') }}"{{ current('/members/') }}>会員</a>{% endif %}
   </nav>
 </header>
