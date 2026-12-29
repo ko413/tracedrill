@@ -543,7 +543,7 @@ def _question_return_value(spec, ctx) -> Question:
     return Question("return_value", prompt, format_value(value),
                     _choices_return_value(value, result, ctx["rng"], _domain_rule(spec, ctx),
                                           offer=spec.get("offer", ())),
-                    ctx["source"], {"var": spec["returns"]} if spec.get("returns") else {})
+                    ctx["source"])
 
 
 def _question_var_at_line(spec, ctx) -> Question:

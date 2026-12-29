@@ -103,8 +103,7 @@
     "answer": "0",
     "answer_label": "ア",
     "explain": [
-     "戻り値になる top は、0 → 1 → 2 → 3 → 2 → 1 → 0 と変わります。",
-     "23行目で返す時点の値 0 が答えです。"
+     "23行目で 0 を返します。"
     ],
     "focus": {
      "line": 23,
@@ -175,8 +174,7 @@
   "explain": [
    "8行目が実行されるのは、7行目の条件が真になったときだけです。",
    "7行目の条件は6回評価され、真になるのは3回です。したがって 8行目は3回実行されます。",
-   "戻り値になる top は、0 → 1 → 2 → 3 → 2 → 1 → 0 と変わります。",
-   "23行目で返す時点の値 0 が答えです。"
+   "23行目で 0 を返します。"
   ],
   "source": "大域: 文字型の配列: stack ← {6 個の \"-\"}\n大域: 整数型: top ← 0\n\n○整数型: check(文字型の配列: s)\n  整数型: i\n  for (i を 1 から sの要素数 まで 1 ずつ増やす)\n    if (s[i] ＝ \"(\" or s[i] ＝ \"[\")\n      top ← top ＋ 1\n      stack[top] ← s[i]\n    elseif (top ＝ 0)\n      return i\n    elseif (s[i] ＝ \")\" and stack[top] ≠ \"(\")\n      return i\n    elseif (s[i] ＝ \"]\" and stack[top] ≠ \"[\")\n      return i\n    else\n      top ← top － 1\n    endif\n  endfor\n  if (top ＞ 0)\n    return sの要素数 ＋ 1\n  endif\n  return 0",
   "markers": {

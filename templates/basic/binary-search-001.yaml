@@ -55,7 +55,7 @@ explanation: |
 append:
   order: "oxxooxoxxo"
   questions:
-    - {type: return_value, domain: {index_of: data, extra: [0]}, offer: [0], returns: middle}
+    - {type: return_value, domain: {index_of: data, extra: [0]}, offer: [0]}
     - {type: var_at_line, line: mid, var: middle, pass: random, domain: {index_of: data}}
     - {type: exec_count, line: mid}
   o:

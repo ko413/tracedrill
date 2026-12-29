@@ -49,7 +49,7 @@ explanation: |
 append:
   order: "xooxxoxoox"
   questions:
-    - {type: return_value, domain: {index_of: data, extra: [0]}, offer: [0], returns: i}
+    - {type: return_value, domain: {index_of: data, extra: [0]}, offer: [0]}
     - {type: exec_count, line: check}
     - {type: var_at_line, line: next, var: i, pass: last}
   o:

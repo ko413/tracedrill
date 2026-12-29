@@ -7,8 +7,12 @@
 
 from __future__ import annotations
 
+from dataclasses import fields, is_dataclass
+
+from . import ast_nodes as A
 from .generator import Problem, Question
 from .interpreter import UNSET, format_value
+from .parser import parse_program
 
 _NOT_COUNTED = ("for_init", "for_step")
 _MAX_LISTED = 12
@@ -71,6 +75,22 @@ def _explain_exec_count(problem: Problem, question: Question) -> list[str]:
     return [f"{line}行目は{len(hits)}回実行されます。トレース表で {line}行目の行を数えると確かめられます。"]
 
 
+def _return_expression(source: str, line: int):
+    """指定の行の return 文が返している式。"""
+    nodes = [parse_program(source)]
+    while nodes:
+        node = nodes.pop()
+        if isinstance(node, A.Return) and node.line == line:
+            return node.value
+        if isinstance(node, dict):                     # 手続は Program.procs（名前 → 手続）の中にある
+            nodes.extend(node.values())
+        elif isinstance(node, (list, tuple)):
+            nodes.extend(node)
+        elif is_dataclass(node):
+            nodes.extend(getattr(node, f.name) for f in fields(node))
+    return None
+
+
 def _explain_return_value(problem: Problem, question: Question) -> list[str]:
     result = problem.result
     returns = [s for s in result.steps if s.kind == "return"]
@@ -84,14 +104,13 @@ def _explain_return_value(problem: Problem, question: Question) -> list[str]:
         return [f"呼出しは全部で{len(returns)}回行われます。",
                 f"奥の呼出しから順に {_arrow(inner)} を返し、最後に返る {question.answer} が答えです。"]
 
-    named = question.detail.get("var")      # 返す変数の指定（設問の returns）。同じ値の別の変数を拾わないように
-    for name, final in last.vars.items():
-        if (named and name != named) or format_value(final) != question.answer:
-            continue
-        history = _dedupe([s.vars[name] for s in result.steps
-                           if s.depth == last.depth and s.proc == last.proc and name in s.vars])
+    # 変数の名前を書くのは、その変数そのものを返しているときだけ（同じ値の別の変数は書かない）
+    expr = _return_expression(problem.source, last.line)
+    if isinstance(expr, A.Var):
+        history = _dedupe([s.vars[expr.name] for s in result.steps
+                           if s.depth == last.depth and s.proc == last.proc and expr.name in s.vars])
         if len(history) > 1:
-            return [f"戻り値になる {name} は、{_arrow(history)} と変わります。",
+            return [f"戻り値になる {expr.name} は、{_arrow(history)} と変わります。",
                     f"{last.line}行目で返す時点の値 {question.answer} が答えです。"]
     return [f"{last.line}行目で {question.answer} を返します。"]
 

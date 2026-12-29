@@ -53,7 +53,7 @@ explanation: |
 append:
   order: "oxoxoxxoox"
   questions:
-    - {type: return_value, offer: [0], returns: i}
+    - {type: return_value, offer: [0]}
     - {type: exec_count, line: cmp}
     - {type: exec_count, line: adv}
   o:
