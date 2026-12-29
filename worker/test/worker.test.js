@@ -640,3 +640,55 @@ test('送信がうまくいけば、失敗の記録は作らない', async () =>
   await signIn();
   assert.deepEqual(failures(), []);
 });
+
+// ---- /logout：あるセッションだけを消す（偽の Cookie で、削除の無料枠を使わせない） ----
+
+// KV の削除の回数を数える
+function countDeletes() {
+  const counted = { n: 0 }, real = kv.delete.bind(kv);
+  kv.delete = async (key) => { counted.n++; return real(key); };
+  return counted;
+}
+
+const cleared = (response) => assert.match(response.headers.get('Set-Cookie'), /^td_session=;.*Max-Age=0/);
+
+test('偽の Cookie のログアウトでは、KV を削除しない。Cookie を消す返事はする', async () => {
+  const deletes = countDeletes();
+  const response = await call('POST', '/logout', { cookie: 'td_session=' + 'a'.repeat(64) });
+  assert.equal(response.status, 200);
+  cleared(response);
+  assert.equal(deletes.n, 0);
+});
+
+test('本物の Cookie のログアウトでは、セッションが消え、同じ Cookie では 401 になる', async () => {
+  await join();
+  const { cookie } = await signIn();
+  const deletes = countDeletes();
+  const response = await call('POST', '/logout', { cookie });
+  assert.equal(response.status, 200);
+  cleared(response);
+  assert.equal(deletes.n, 1);
+  assert.deepEqual(kv.keys('session:'), []);
+  assert.equal((await getKeys(cookie)).status, 401);
+});
+
+test('Cookie がなくても、ログアウトは 200 で Cookie を消す返事をする', async () => {
+  const deletes = countDeletes();
+  const response = await call('POST', '/logout');
+  assert.equal(response.status, 200);
+  cleared(response);
+  assert.equal(deletes.n, 0);
+});
+
+for (const operation of ['get', 'delete']) {
+  test(`KV の ${operation} が失敗しても、ログアウトは Cookie を消す返事をする`, async () => {
+    await join();
+    const { cookie } = await signIn();
+    kv[operation] = async () => { throw new Error('KV failed'); };
+    let response;
+    const lines = await logged(async () => { response = await call('POST', '/logout', { cookie }); });
+    assert.equal(response.status, 200);
+    cleared(response);
+    assert.deepEqual(lines, ['logout: session not deleted']);
+  });
+}

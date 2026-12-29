@@ -448,8 +448,13 @@ async function portal(env, request) {
 }
 
 async function logout(env, request) {
-  const token = readCookie(request);
-  if (token && /^[0-9a-f]{64}$/.test(token)) await env.MEMBERS.delete(`session:${await sha256(token)}`);
+  // あるセッションだけを消す（偽の Cookie を送り続けて、削除の無料枠を使い切られないように）。
+  // KV が失敗しても、ブラウザの Cookie は消す
+  try {
+    if (await sessionHash(env, request)) await env.MEMBERS.delete(`session:${await sha256(readCookie(request))}`);
+  } catch (e) {
+    console.error('logout: session not deleted');
+  }
   return json(env, { ok: true }, 200, { 'Set-Cookie': cookie(env, '', 0) });
 }
 
