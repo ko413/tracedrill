@@ -458,6 +458,9 @@
 
   var CHECKOUT_FAILED = '決済ページを開けませんでした。少し待って、もう一度お試しください。';
   var WAIT = '1分ほど待ってから、もう一度お試しください。';          // 回数制限（429）
+  // 戻ってきた番号をまだ使えていないときの文（番号は URL に残っている）
+  var HOLD = { wait: WAIT + 'このページを再読み込みすると、やり直せます。',
+    retry: '通信に失敗しました。このページを再読み込みすると、やり直せます。' };
 
   function billingJoinNode(price) {
     var button = el('button', { type: 'button', 'class': 'button', text: 'サイトで入会する（月額' + price + '円）' });
@@ -540,9 +543,11 @@
         var signedIn = billing ? billing.status().signedIn : false;
         if (arrived === 'joined') status.appendChild(el('p', { 'class': 'member-notice', text: 'ご入会ありがとうございます。下の一覧から、模試を始められます。' }));
         // 戻ってきた番号をまだ使えていない人には、もう一度の入会やログインを勧めない（二重の支払いを防ぐ）
-        var waiting = arrived === 'wait' && !signedIn;
-        if (waiting) document.getElementById('member-intro').hidden = true;
-        if (arrived === 'wait') status.appendChild(el('p', { 'class': 'member-notice', text: WAIT + 'このページを再読み込みすると、やり直せます。' }));
+        var waiting = !!HOLD[arrived] && !signedIn;
+        if (HOLD[arrived]) status.appendChild(el('p', { 'class': 'member-notice', text: HOLD[arrived] }));
+        var refused = arrived === 'check' && !signedIn;       // 支払い済みかもしれない人には、メールの欄を先に見せる
+        if (waiting || refused) document.getElementById('member-intro').hidden = true;   // 上の「会員になる」を出さない
+        if (refused) status.appendChild(el('p', { 'class': 'member-notice', text: 'お支払いが完了している場合は、もう一度入会せず、メールでログインしてください。' }));
         if (arrived === 'failed' && !signedIn) status.appendChild(el('p', { 'class': 'member-notice', text: 'ログインできませんでした。リンクは15分間、1回だけ使えます。もう一度、メールアドレスを入力してリンクを受け取ってください。' }));
 
         // 開ける模試を指定して来た → そのまま解く画面へ
@@ -569,8 +574,9 @@
         // 支払いの確認待ち（past_due など）の人には、入会ボタンを出さない（二重の契約を防ぐ。「支払い・解約」から直してもらう）
         var unpaid = signedIn && ['past_due', 'unpaid', 'incomplete'].indexOf(billing.status().state) >= 0;
         if (billing && !openAll && !waiting && !(signedIn && billing.status().member)) {
+          if (refused) status.appendChild(emailLoginNode());
           if (!unpaid) status.appendChild(billingJoinNode(root.getAttribute('data-price') || ''));
-          if (!signedIn) status.appendChild(emailLoginNode());
+          if (!signedIn && !refused) status.appendChild(emailLoginNode());
         }
         if (!openAll && passphraseOn) {
           var message = expired ? '会員の合言葉が新しくなりました。note の会員限定記事で、今月の合言葉を確認してください。' : '';
@@ -593,7 +599,8 @@
         return null;
       })
       .catch(function () {
-        status.textContent = '読み込みに失敗しました。通信の状態を確かめて、ページを開き直してください。';
+        if (HOLD[arrived]) document.getElementById('member-intro').hidden = true;     // 一覧も読めないときも、入会を勧めない
+        status.textContent = HOLD[arrived] || '読み込みに失敗しました。通信の状態を確かめて、ページを開き直してください。';
       });
   }
 

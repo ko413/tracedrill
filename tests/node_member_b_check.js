@@ -94,6 +94,18 @@ const res = (status, body) => ({ ok: status >= 200 && status < 300, status, json
   out.waitLink = (await B.sendLink('taro@example.com').catch(() => 'error')) === 'wait';
   out.waitCheckout = await B.checkout().then(() => false, (e) => e.wait === true);
 
+  // 通信の失敗と 5xx：番号は URL に残す。/claim の 403 は、支払い済みかもしれないので別に知らせる
+  const broken = { network: async () => { throw new Error('down'); }, server: async () => res(503, {}) };
+  for (const [cause, fake] of Object.entries(broken)) {
+    for (const [name, search] of [['joined', '?joined=cs_test_1'], ['login', '?login=good']]) {
+      s = sandbox(fake, { search }); s.run('member-b.js');
+      out[`retry_${cause}_${name}`] = (await s.box.window.MemberBilling.finish().catch(() => 'error')) === 'retry'
+        && s.box.window.location.replaced === undefined;
+    }
+  }
+  s = sandbox(async () => res(403, {}), { search: '?joined=cs_test_1' }); s.run('member-b.js');
+  out.claimRefused = (await s.box.window.MemberBilling.finish()) === 'check' && s.box.window.location.replaced === '/members/';
+
   // 2) 合言葉と並べる（member.js を先に読み込む）
   s = sandbox(api); s.run('member.js');
   const passphraseAuth = s.box.window.MemberAuth;

@@ -213,7 +213,8 @@ def test_webkit_that_is_not_installed_is_explained_and_chrome_goes_on(built, chr
     assert "playwright install webkit" in out and "[Chrome]" in out and "OK  [WebKit]" not in out
 
 
-def test_the_rate_limit_check_passes_on_a_stripe_build_without_calling_the_real_api(chrome, tmp_path):
+@pytest.mark.parametrize("name", ["021_rate_limit_message", "022_claim_retry_and_refused"])
+def test_the_members_page_checks_pass_on_a_stripe_build_without_calling_the_real_api(chrome, tmp_path, name):
     from playwright.sync_api import sync_playwright
 
     sys.path.insert(0, str(ROOT / "tools"))
@@ -221,7 +222,7 @@ def test_the_rate_limit_check_passes_on_a_stripe_build_without_calling_the_real_
 
     site = tmp_path / "site"
     assert sandbox_build.build_sandbox(site) == 0                  # API は localhost:8787（何も動いていない）
-    check = next(module for module in tool.load_checks() if module.__name__.endswith("021_rate_limit_message"))
+    check = next(module for module in tool.load_checks() if module.__name__.endswith(name))
     results = []
     server, base = serve(site)
     try:

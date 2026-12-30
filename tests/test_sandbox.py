@@ -76,6 +76,16 @@ def test_too_many_requests_ask_to_wait_and_keep_the_number_for_a_retry(journey):
 
 
 @needs_members
+def test_after_a_lost_or_failed_claim_reloading_finishes_the_join(journey):
+    check(journey["retry"])
+
+
+@needs_members
+def test_a_refused_claim_points_to_the_email_login_instead_of_joining_again(journey):
+    check(journey["refused"])
+
+
+@needs_members
 def test_another_device_opens_with_the_link_sent_by_mail(journey):
     check(journey["otherDevice"])
 

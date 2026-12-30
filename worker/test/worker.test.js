@@ -2,7 +2,7 @@
 //   実行: node --test worker/test/worker.test.js    （追加のパッケージは不要。Node 20 以上）
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import worker, { verifyStripeSignature, entitlement, normalizeEmail } from '../src/index.js';
 
 const SITE = 'https://tracedrill.com';
@@ -156,6 +156,25 @@ async function getKeys(cookie) {
   return { status: response.status, body: await response.json() };
 }
 
+// 入会ボタンを押す。ブラウザが持つ td_join の Cookie と、Stripe に渡した metadata を返す
+async function startCheckout(cookie) {
+  const response = await call('POST', '/checkout', { body: {}, cookie });
+  assert.equal(response.status, 200);
+  return { cookie: cookieOf(response), header: response.headers.get('Set-Cookie'), join: stripeState.lastCheckout['metadata[join]'] };
+}
+
+// その決済ページで支払いが済んだことにする
+function pay(id, join, { customer = 'cus_9', email = 'hana@example.com', created = clock } = {}) {
+  stripeState.customers[customer] = { id: customer, email };
+  stripeState.subscriptions = stripeState.subscriptions.filter((s) => s.customer !== customer);
+  stripeState.subscriptions.push(subscription(customer, 'active'));
+  stripeState.checkouts[id] = { id, mode: 'subscription', status: 'complete', payment_status: 'paid', customer, created,
+    customer_details: { email }, metadata: join ? { plan: 'member', join } : { plan: 'member' } };
+  return stripeState.checkouts[id];
+}
+
+const claimWith = (id, cookie) => call('POST', '/claim', { body: { session_id: id }, cookie });
+
 // ---- 入会 ----
 
 test('入会ボタン：Stripe の決済ページの URL を返し、月額・自動更新・解約方法を最終確認の画面に出す', async () => {
@@ -182,9 +201,10 @@ test('入会ボタン：Stripe の決済ページの URL を返し、月額・�
 
 test('Stripe への要求には、決めた API の版を必ず付ける（ダッシュボードの既定の版に左右されない）', async () => {
   await call('POST', '/checkout', { body: {} });                // POST
-  const session = await join();                                  // 契約の読み取り（GET）
-  await call('POST', '/claim', { body: { session_id: session.id } });
-  await call('POST', '/portal', { cookie: (await signIn()).cookie });
+  const pressed = await startCheckout();
+  pay('cs_test_9', pressed.join);
+  assert.equal((await claimWith('cs_test_9', pressed.cookie)).status, 200);      // 決済と契約の読み取り（GET）
+  await call('POST', '/portal', { cookie: (await signIn('hana@example.com')).cookie });
   assert.ok(stripeCalls.some((c) => c.startsWith('GET ')) && stripeCalls.some((c) => c.startsWith('POST ')));
   assert.deepEqual(stripeVersions, stripeCalls.map(() => '2026-11-18.endive'));
 });
@@ -216,24 +236,81 @@ test('入会 → メールのリンクでログイン → 鍵の表が返る', a
 });
 
 test('支払いを終えて戻ってきたら、メールを待たずにログイン済みになる（Webhook より先でもよい）', async () => {
-  stripeState.customers.cus_9 = { id: 'cus_9', email: 'hana@example.com' };
-  stripeState.subscriptions.push(subscription('cus_9', 'active'));
-  stripeState.checkouts.cs_test_9 = { id: 'cs_test_9', mode: 'subscription', status: 'complete', payment_status: 'paid',
-    customer: 'cus_9', created: clock, customer_details: { email: 'Hana@Example.com' }, metadata: {} };
-  const response = await call('POST', '/claim', { body: { session_id: 'cs_test_9' } });
+  const pressed = await startCheckout();
+  pay('cs_test_9', pressed.join, { email: 'Hana@Example.com' });
+  const response = await claimWith('cs_test_9', pressed.cookie);
   assert.equal(response.status, 200);
   assert.deepEqual((await getKeys(cookieOf(response))).body.keys, KEYS);
+  const [session, join] = response.headers.getSetCookie();
+  assert.match(session, /^td_session=[0-9a-f]{64};/);
+  assert.match(join, /^td_join=;.*Max-Age=0/);                                  // 使い終わった番号は消す
 });
 
-test('支払いが済んでいない・古い・でたらめな決済 ID では、ログイン済みにならない', async () => {
+test('支払いが済んでいない・でたらめな決済 ID では、ログイン済みにならない', async () => {
+  const pressed = await startCheckout();
   stripeState.checkouts.cs_test_open = { id: 'cs_test_open', mode: 'subscription', status: 'open', payment_status: 'unpaid',
-    customer: null, created: clock, customer_details: null };
-  assert.equal((await call('POST', '/claim', { body: { session_id: 'cs_test_open' } })).status, 403);
-  const session = await join();
-  clock += 2 * 86400;
-  assert.equal((await call('POST', '/claim', { body: { session_id: session.id } })).status, 403);
-  assert.equal((await call('POST', '/claim', { body: { session_id: '../customers/cus_1' } })).status, 400);
-  assert.equal((await call('POST', '/claim', { body: { session_id: 'cs_test_none' } })).status, 500);
+    customer: null, created: clock, customer_details: null, metadata: { join: pressed.join } };
+  assert.equal((await claimWith('cs_test_open', pressed.cookie)).status, 403);
+  assert.equal((await claimWith('../customers/cus_1', pressed.cookie)).status, 400);
+  assert.equal((await claimWith('cs_test_none', pressed.cookie)).status, 500);
+});
+
+// ---- 支払いをした端末だけをログインさせる ----
+
+test('入会ボタン：番号を td_join の Cookie に入れ、ハッシュを metadata に書き、決済ページは35分で切れる', async () => {
+  const pressed = await startCheckout();
+  assert.match(pressed.header, /^td_join=[0-9a-f]{64}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600$/);
+  const token = pressed.cookie.split('=')[1];
+  assert.equal(pressed.join, createHash('sha256').update(token).digest('hex'));
+  assert.equal(stripeState.lastCheckout.expires_at, String(clock + 35 * 60));
+});
+
+test('入会ボタンを2回押すと同じ番号を使い、どちらの決済ページからでも入会できる', async () => {
+  const first = await startCheckout();
+  const second = await startCheckout(first.cookie);
+  assert.deepEqual([second.cookie, second.join], [first.cookie, first.join]);
+  for (const [id, join] of [['cs_test_a', first.join], ['cs_test_b', second.join]]) {
+    pay(id, join);
+    assert.equal((await claimWith(id, second.cookie)).status, 200, id);
+  }
+  assert.notEqual((await startCheckout('td_join=abc')).cookie, 'td_join=abc');      // 形の違う Cookie は使わない
+});
+
+test('/claim：Cookie がない、違う、番号のない決済、60分を過ぎたときは 403', async () => {
+  const pressed = await startCheckout();
+  const other = await startCheckout();                                             // 別の端末
+  pay('cs_test_9', pressed.join);
+  stripeCalls.length = 0;
+  assert.equal((await claimWith('cs_test_9')).status, 403, 'Cookie がない');
+  assert.deepEqual(stripeCalls, [], 'Cookie がなければ Stripe に聞かない');
+  assert.equal((await claimWith('cs_test_9', other.cookie)).status, 403, '違う Cookie');
+  pay('cs_test_old', null);
+  assert.equal((await claimWith('cs_test_old', pressed.cookie)).status, 403, '番号のない決済');
+  clock += 60 * 60;
+  assert.equal((await claimWith('cs_test_9', pressed.cookie)).status, 200, 'ちょうど60分');
+  clock += 1;
+  const late = await claimWith('cs_test_9', pressed.cookie);
+  assert.equal(late.status, 403, '60分を過ぎた');
+  assert.equal(late.headers.get('Set-Cookie'), null);
+});
+
+test('/claim：返事が届かなければ60分以内にやり直せる。成功して Cookie が消えた後の2回目は 403', async () => {
+  const pressed = await startCheckout();
+  pay('cs_test_9', pressed.join);
+  await claimWith('cs_test_9', pressed.cookie);                                    // この返事は届かなかった
+  clock += 59 * 60;
+  const retried = await claimWith('cs_test_9', pressed.cookie);
+  assert.equal(retried.status, 200);
+  assert.equal((await claimWith('cs_test_9', cookieOf(retried))).status, 403);     // ブラウザに td_join はもうない
+});
+
+test('/claim が 403 でも、Webhook で会員になり、メールでログインできる', async () => {
+  const pressed = await startCheckout();
+  const session = pay('cs_test_9', pressed.join);
+  assert.equal((await claimWith('cs_test_9')).status, 403);
+  assert.equal((await sendEvent('checkout.session.completed', session)).status, 200);
+  const { cookie } = await signIn('hana@example.com');
+  assert.deepEqual((await getKeys(cookie)).body.keys, KEYS);
 });
 
 // ---- 更新・解約・支払い失敗 ----

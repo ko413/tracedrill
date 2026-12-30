@@ -37,6 +37,9 @@ const STALE_AFTER = 12 * 60 * 60;          // これより古い状態は、鍵�
 const SIGNATURE_TOLERANCE = 5 * 60;
 const ACTIVE = ['active', 'trialing'];     // 模試を開ける状態。past_due（支払い失敗）は開けない
 const COOKIE = 'td_session';
+const JOIN_COOKIE = 'td_join';             // 入会ボタンを押した端末の番号。支払い後のログインを、その端末だけにする
+const JOIN_TTL = 60 * 60;                  // 決済ページを作ってから /claim できる時間
+const CHECKOUT_TTL = 35 * 60;              // 決済ページの期限（Stripe の下限は30分）
 const STRIPE_API_VERSION = '2026-11-18.endive';   // ダッシュボードの既定の版が上がっても、動きを変えない
 
 // ---------- 小さな道具 ----------
@@ -214,18 +217,20 @@ async function keyTable(env) {
 
 // ---------- セッション ----------
 
-function readCookie(request) {
+const isToken = (value) => /^[0-9a-f]{64}$/.test(value || '');
+
+function readCookie(request, wanted = COOKIE) {
   const header = request.headers.get('Cookie') || '';
   for (const piece of header.split(';')) {
     const [name, ...rest] = piece.trim().split('=');
-    if (name === COOKIE) return rest.join('=');
+    if (name === wanted) return rest.join('=');
   }
   return null;
 }
 
-function cookie(env, value, maxAge) {
+function cookie(env, value, maxAge, name = COOKIE) {
   const secure = env.SITE_URL.startsWith('https://') ? ' Secure;' : '';
-  return `${COOKIE}=${value}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${maxAge}`;
+  return `${name}=${value}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${maxAge}`;
 }
 
 async function startSession(env, hash) {
@@ -236,7 +241,7 @@ async function startSession(env, hash) {
 
 async function sessionHash(env, request) {
   const token = readCookie(request);
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  if (!isToken(token)) return null;
   return env.MEMBERS.get(`session:${await sha256(token)}`);
 }
 
@@ -297,6 +302,9 @@ async function checkout(env, request) {
   const plan = plans(env)[name];
   if (!plan || !plan.price) return json(env, { error: 'unknown_plan' }, 400);
   const site = env.SITE_URL.replace(/\/$/, '');
+  // 続けて押したときは同じ番号を使う（先に開いた決済ページからも、入会できるように）
+  const current = readCookie(request, JOIN_COOKIE);
+  const join = isToken(current) ? current : randomToken();
   const params = {
     mode: plan.mode || 'subscription',
     allowed_payment_method_types: { 0: 'card' },          // カード決済のみ（Stripe の画面の設定に左右されないように）
@@ -304,7 +312,8 @@ async function checkout(env, request) {
     success_url: `${site}/members/?joined={CHECKOUT_SESSION_ID}`,
     cancel_url: `${site}/members/`,
     locale: 'ja',
-    metadata: { plan: name },
+    expires_at: now() + CHECKOUT_TTL,
+    metadata: { plan: name, join: await sha256(join) },
   };
   if (params.mode === 'payment') {
     if (!(plan.bundles || []).includes(body.bundle)) return json(env, { error: 'unknown_bundle' }, 400);
@@ -321,21 +330,27 @@ async function checkout(env, request) {
       terms_of_service_acceptance: { message: `[利用規約](${env.TERMS_URL})に同意します。` } };
   }
   const session = await stripe(env, 'POST', '/checkout/sessions', params);
-  return json(env, { url: session.url });
+  return json(env, { url: session.url }, 200, { 'Set-Cookie': cookie(env, join, JOIN_TTL, JOIN_COOKIE) });
 }
 
-// 支払いを終えて戻ってきた人を、その場でログイン済みにする（メールを待たせない）
+// 支払いを終えて戻ってきた人を、その場でログイン済みにする（メールを待たせない）。
+// 通すのは、入会ボタンを押した端末だけ（決済 ID を知っているだけの人は通さない）。
+// 使用済みの印は付けない。返事が届かなければ、同じ端末で60分以内にやり直せる
 async function claim(env, request) {
   const body = await request.json().catch(() => ({}));
   if (!/^cs_[A-Za-z0-9_]+$/.test(body.session_id || '')) return json(env, { error: 'bad_request' }, 400);
+  const join = readCookie(request, JOIN_COOKIE);
+  if (!isToken(join)) return json(env, { error: 'not_paid' }, 403);
   const session = await stripe(env, 'GET', `/checkout/sessions/${body.session_id}`);
-  // 決済ページを作ってから1日以内のものだけ（古い URL の使い回しを防ぐ）
-  if (session.status !== 'complete' || session.payment_status === 'unpaid' || now() - session.created > 86400) {
+  if (session.status !== 'complete' || session.payment_status === 'unpaid' || now() - session.created > JOIN_TTL
+      || !sameText((session.metadata && session.metadata.join) || '', await sha256(join))) {
     return json(env, { error: 'not_paid' }, 403);
   }
   const hash = await applyCheckout(env, session);
   if (!hash) return json(env, { error: 'not_paid' }, 403);
-  return json(env, { ok: true }, 200, { 'Set-Cookie': await startSession(env, hash) });
+  const response = json(env, { ok: true }, 200, { 'Set-Cookie': await startSession(env, hash) });
+  response.headers.append('Set-Cookie', cookie(env, '', 0, JOIN_COOKIE));
+  return response;
 }
 
 // 決済の完了を会員の状態に反映する。Webhook と claim の両方から呼ぶ（何回呼んでも同じ結果）

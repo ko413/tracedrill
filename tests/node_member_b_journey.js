@@ -43,6 +43,8 @@ async function encryptBundles() {
   const worker = (await import('../worker/src/index.js')).default;
   const store = new Map();
   let tooMany = false;                                    // 回数制限に当たった状態
+  let claimFault = null;                                  // /claim の返事が届かない（'lost'）、5xx（'500'）
+  const joins = {};                                       // 決済ページごとに、Stripe に渡された番号のハッシュ
   const env = {
     RATE_LIMITER: { limit: async () => ({ success: !tooMany }) },
     MEMBERS: { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, String(v)); }, delete: async (k) => { store.delete(k); } },
@@ -67,11 +69,13 @@ async function encryptBundles() {
       // 決済ページの代わり：支払いが済んだことにして、すぐ戻り先へ送る
       subscription = { id: 'sub_1', customer: 'cus_1', status: 'active', created: now, current_period_end: now + 30 * 86400,
         cancel_at_period_end: false, items: { data: [{ price: { id: 'price_fake' } }] } };
-      return reply({ url: new URLSearchParams(init.body).get('success_url').replace('{CHECKOUT_SESSION_ID}', 'cs_test_1') });
+      const sent = new URLSearchParams(init.body);
+      joins.cs_test_1 = sent.get('metadata[join]');
+      return reply({ url: sent.get('success_url').replace('{CHECKOUT_SESSION_ID}', 'cs_test_1') });
     }
     if (url.pathname === '/v1/checkout/sessions/cs_test_1') {
       return reply({ id: 'cs_test_1', mode: 'subscription', status: 'complete', payment_status: 'paid', customer: 'cus_1',
-        created: now, customer_details: { email: 'taro@example.com' }, metadata: { plan: 'member' } });
+        created: now, customer_details: { email: 'taro@example.com' }, metadata: { plan: 'member', join: joins.cs_test_1 } });
     }
     if (url.pathname === '/v1/subscriptions') return reply({ data: subscription ? [subscription] : [] });
     throw new Error('想定していない Stripe の呼び出し ' + url.pathname);
@@ -85,7 +89,16 @@ async function encryptBundles() {
       method: request.method, headers: { ...request.headers, 'cf-connecting-ip': '127.0.0.1' }, body: chunks.length ? Buffer.concat(chunks) : undefined }), env,
       { waitUntil: (promise) => later.push(promise) });
     await Promise.all(later);
-    response.writeHead(answer.status, Object.fromEntries(answer.headers));
+    if (claimFault && request.method === 'POST' && request.url === '/claim') {
+      const fault = claimFault;
+      if (fault === 'lost') { request.socket.destroy(); return; }      // 処理は済んだが、返事が届かない
+      response.writeHead(500, { 'Access-Control-Allow-Origin': env.SITE_URL, 'Access-Control-Allow-Credentials': 'true' });
+      response.end();
+      return;
+    }
+    const headers = Object.fromEntries(answer.headers);
+    if (answer.headers.getSetCookie().length) headers['set-cookie'] = answer.headers.getSetCookie();   // 2つ以上でも落とさない
+    response.writeHead(answer.status, headers);
     response.end(Buffer.from(await answer.arrayBuffer()));
   }, 0);
   const membersFile = path.join(dist, 'members', 'index.html');
@@ -103,7 +116,7 @@ async function encryptBundles() {
   const links = `document.querySelectorAll('.mock-list a[href*="?id="]').length`;
   const text = `document.getElementById('members-app').innerText`;
   const open = async (url) => { await page.goto('about:blank'); await page.goto(base + url); };
-  const out = { before: {}, joined: {}, limited: {}, otherDevice: {}, cancelled: {} };
+  const out = { before: {}, joined: {}, limited: {}, retry: {}, refused: {}, otherDevice: {}, cancelled: {} };
   const WAIT = `${text}.includes('1分ほど待ってから、もう一度お試しください。')`;
 
   await page.viewport(360, 740);
@@ -133,9 +146,13 @@ async function encryptBundles() {
   tooMany = true;
   await page.eval(`document.querySelector('.member-join .button').click()`);
   out.limited.join = await until(WAIT);
-  await open('/members/?joined=cs_test_1');
   subscription = { id: 'sub_1', customer: 'cus_1', status: 'active', created: Math.floor(Date.now() / 1000),
     current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400, cancel_at_period_end: false, items: { data: [{ price: { id: 'price_fake' } }] } };
+  tooMany = false;
+  await page.eval(`fetch(${JSON.stringify(`http://localhost:${api.address().port}/checkout`)}, { method: 'POST', credentials: 'include',
+    headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => r.ok)`);     // 決済ページを作る（td_join を受け取る）
+  tooMany = true;
+  await open('/members/?joined=cs_test_1');
   out.limited.claim = await until(WAIT);
   out.limited.claimKeepsNumber = await page.eval(`location.search === '?joined=cs_test_1'`);
   // 支払った人に、もう一度の入会やメールの入力を勧めない
@@ -145,6 +162,33 @@ async function encryptBundles() {
   await page.goto(base + '/members/?joined=cs_test_1');
   out.limited.reloadFinishes = await until(`${links} === ${index.bundles.length}`);
   await page.send('Network.clearBrowserCookies');
+
+  // 通信の失敗と 5xx：番号を残し、入会を勧めず、再読み込みでやり直せる
+  const RETRY = `${text}.includes('通信に失敗しました。このページを再読み込みすると、やり直せます。')`;
+  const noJoin = `!document.querySelector('.member-join') && !document.getElementById('member-email') && document.getElementById('member-intro').hidden`;
+  for (const fault of ['lost', '500']) {
+    await page.send('Network.clearBrowserCookies');
+    await open('/members/');
+    await until(`!!document.querySelector('.member-join .button')`);
+    claimFault = fault;
+    await page.eval(`document.querySelector('.member-join .button').click()`);
+    out.retry['shown_' + fault] = await until(RETRY);
+    out.retry['keeps_' + fault] = await page.eval(`location.search === '?joined=cs_test_1' && ${noJoin}`);
+    claimFault = null;
+    await page.goto(base + '/members/?joined=cs_test_1');
+    out.retry['reload_' + fault] = await until(`${links} === ${index.bundles.length}`);
+  }
+
+  // /claim が 403（この端末に番号がない）：入会し直させず、メールでのログインを見せる
+  await page.send('Network.clearBrowserCookies');
+  await open('/members/?joined=cs_test_1');
+  out.refused.message = await until(`${text}.includes('お支払いが完了している場合は、もう一度入会せず、メールでログインしてください。')`);
+  out.refused.emailBeforeJoin = await page.eval(`(() => { const email = document.getElementById('member-email'), join = document.querySelector('.member-join');
+    return !!email && !email.disabled && (!join || !!(email.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING)); })()`);
+
+  out.refused.emailOnFirstScreen = await page.eval(`document.getElementById('member-intro').hidden
+    && document.getElementById('member-email').getBoundingClientRect().bottom <= innerHeight`);
+
   subscription = null;
   await open('/members/');
   await until(`!!document.querySelector('.member-join .button')`);

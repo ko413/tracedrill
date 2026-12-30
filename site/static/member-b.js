@@ -79,17 +79,24 @@
     },
 
     // 決済のあと（?joined=…）や、メールのリンク（?login=…）で戻ってきたときの仕上げ。
-    // 戻り値：'joined' / 'login' / 'failed' / 'wait'（回数制限）/ null（どちらでもない）
+    // 戻り値：'joined' / 'login' / 'failed' / null（どちらでもない）
+    //   'wait'（回数制限）/ 'retry'（通信の失敗・5xx）… 番号を URL に残し、再読み込みでやり直せる
+    //   'check'（決済の後に断られた）… 支払い済みかもしれないので、メールでのログインを案内する
     finish: async function () {
       var params = new URLSearchParams(window.location.search);
       var joined = params.get('joined'), login = params.get('login');
       if (!joined && !login) return null;
-      var response = joined ? await post('/claim', { session_id: joined }) : await post('/session', { token: login });
-      if (response.status === 429) return 'wait';        // 番号を URL に残す（待ってから再読み込みでやり直せる）
+      var response;
+      try {
+        response = joined ? await post('/claim', { session_id: joined }) : await post('/session', { token: login });
+      } catch (e) { return 'retry'; }
+      if (response.status === 429) return 'wait';
+      if (response.status >= 500) return 'retry';
       params.delete('joined'); params.delete('login');
       var rest = params.toString();
       window.history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : ''));   // 番号を URL に残さない
       cache = undefined;
+      if (joined && response.status === 403) return 'check';
       if (!response.ok) return 'failed';
       return joined ? 'joined' : 'login';
     }
