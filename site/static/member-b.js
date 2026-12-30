@@ -54,7 +54,11 @@
     // 入会（plan を省略）または単品の購入を始める。Stripe の決済ページへ移る
     checkout: async function (plan, bundle) {
       var response = await post('/checkout', { plan: plan || 'member', bundle: bundle });
-      if (!response.ok) throw new Error('checkout');
+      if (!response.ok) {
+        var error = new Error('checkout');
+        error.wait = response.status === 429;            // 回数制限。少し待てば通る
+        throw error;
+      }
       window.location.href = (await response.json()).url;
     },
 
@@ -69,17 +73,19 @@
     sendLink: async function (email) {
       var response = await post('/login', { email: email });
       if (response.status === 400) return 'bad_email';
+      if (response.status === 429) return 'wait';
       if (!response.ok) throw new Error('login');
       return 'sent';
     },
 
     // 決済のあと（?joined=…）や、メールのリンク（?login=…）で戻ってきたときの仕上げ。
-    // 戻り値：'joined' / 'login' / 'failed' / null（どちらでもない）
+    // 戻り値：'joined' / 'login' / 'failed' / 'wait'（回数制限）/ null（どちらでもない）
     finish: async function () {
       var params = new URLSearchParams(window.location.search);
       var joined = params.get('joined'), login = params.get('login');
       if (!joined && !login) return null;
       var response = joined ? await post('/claim', { session_id: joined }) : await post('/session', { token: login });
+      if (response.status === 429) return 'wait';        // 番号を URL に残す（待ってから再読み込みでやり直せる）
       params.delete('joined'); params.delete('login');
       var rest = params.toString();
       window.history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : ''));   // 番号を URL に残さない

@@ -71,6 +71,11 @@ def test_members_page_opens_right_after_paying_without_any_passphrase(journey):
 
 
 @needs_members
+def test_too_many_requests_ask_to_wait_and_keep_the_number_for_a_retry(journey):
+    check(journey["limited"])
+
+
+@needs_members
 def test_another_device_opens_with_the_link_sent_by_mail(journey):
     check(journey["otherDevice"])
 

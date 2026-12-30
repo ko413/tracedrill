@@ -83,6 +83,17 @@ const res = (status, body) => ({ ok: status >= 200 && status < 300, status, json
     && s.box.window.MemberBilling.status().state === 'past_due';
   member = true; signedIn = false;
 
+  // 回数制限（429）：番号は URL に残して、再読み込みでやり直せるようにする
+  const limited = async () => res(429, { error: 'too_many' });
+  for (const [name, search] of [['joined', '?joined=cs_test_1'], ['login', '?login=good']]) {
+    s = sandbox(limited, { search }); s.run('member-b.js');
+    out['wait_' + name] = (await s.box.window.MemberBilling.finish()) === 'wait' && s.box.window.location.replaced === undefined;
+  }
+  s = sandbox(limited); s.run('member-b.js');
+  B = s.box.window.MemberBilling;
+  out.waitLink = (await B.sendLink('taro@example.com').catch(() => 'error')) === 'wait';
+  out.waitCheckout = await B.checkout().then(() => false, (e) => e.wait === true);
+
   // 2) 合言葉と並べる（member.js を先に読み込む）
   s = sandbox(api); s.run('member.js');
   const passphraseAuth = s.box.window.MemberAuth;

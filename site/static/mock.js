@@ -457,6 +457,7 @@
   }
 
   var CHECKOUT_FAILED = '決済ページを開けませんでした。少し待って、もう一度お試しください。';
+  var WAIT = '1分ほど待ってから、もう一度お試しください。';          // 回数制限（429）
 
   function billingJoinNode(price) {
     var button = el('button', { type: 'button', 'class': 'button', text: 'サイトで入会する（月額' + price + '円）' });
@@ -468,9 +469,9 @@
     button.addEventListener('click', function () {
       button.disabled = true;
       countStep('join');
-      window.MemberBilling.checkout().catch(function () {
+      window.MemberBilling.checkout().catch(function (error) {
         button.disabled = false;
-        note.textContent = CHECKOUT_FAILED;
+        note.textContent = error && error.wait ? WAIT : CHECKOUT_FAILED;
       });
     });
     return el('div', { 'class': 'member-join' }, [billingTerms(price), links, button, note]);
@@ -489,8 +490,8 @@
       note.textContent = '送っています…';
       window.MemberBilling.sendLink(input.value).then(function (result) {
         button.disabled = false;
-        note.textContent = result === 'bad_email'
-          ? 'メールアドレスの形を確かめてください。'
+        note.textContent = result === 'wait' ? WAIT
+          : result === 'bad_email' ? 'メールアドレスの形を確かめてください。'
           : '会員のメールアドレスであれば、ログイン用のリンクを送りました。15分以内に、メールのリンクを開いてください。届かないときは、迷惑メールの中と、アドレスの打ち間違いを確かめてください。';
       }).catch(function () {
         button.disabled = false;
@@ -538,6 +539,10 @@
         var passphraseOn = window.MemberAuth.method !== 'email';        // 合言葉の欄を出すか（B案だけのときは出さない）
         var signedIn = billing ? billing.status().signedIn : false;
         if (arrived === 'joined') status.appendChild(el('p', { 'class': 'member-notice', text: 'ご入会ありがとうございます。下の一覧から、模試を始められます。' }));
+        // 戻ってきた番号をまだ使えていない人には、もう一度の入会やログインを勧めない（二重の支払いを防ぐ）
+        var waiting = arrived === 'wait' && !signedIn;
+        if (waiting) document.getElementById('member-intro').hidden = true;
+        if (arrived === 'wait') status.appendChild(el('p', { 'class': 'member-notice', text: WAIT + 'このページを再読み込みすると、やり直せます。' }));
         if (arrived === 'failed' && !signedIn) status.appendChild(el('p', { 'class': 'member-notice', text: 'ログインできませんでした。リンクは15分間、1回だけ使えます。もう一度、メールアドレスを入力してリンクを受け取ってください。' }));
 
         // 開ける模試を指定して来た → そのまま解く画面へ
@@ -563,7 +568,7 @@
         if (billing && signedIn) status.appendChild(billingAccountNode(billing));
         // 支払いの確認待ち（past_due など）の人には、入会ボタンを出さない（二重の契約を防ぐ。「支払い・解約」から直してもらう）
         var unpaid = signedIn && ['past_due', 'unpaid', 'incomplete'].indexOf(billing.status().state) >= 0;
-        if (billing && !openAll && !(signedIn && billing.status().member)) {
+        if (billing && !openAll && !waiting && !(signedIn && billing.status().member)) {
           if (!unpaid) status.appendChild(billingJoinNode(root.getAttribute('data-price') || ''));
           if (!signedIn) status.appendChild(emailLoginNode());
         }
@@ -629,10 +634,10 @@
       link.setAttribute('aria-disabled', 'true');
       link.textContent = '決済ページを開いています…';
       if (note) note.textContent = '';
-      billing.checkout().catch(function () {
+      billing.checkout().catch(function (error) {
         link.removeAttribute('aria-disabled');
         link.textContent = label;
-        if (note) note.textContent = CHECKOUT_FAILED;
+        if (note) note.textContent = error && error.wait ? WAIT : CHECKOUT_FAILED;
       });
     });
   });

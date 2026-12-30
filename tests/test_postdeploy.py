@@ -6,6 +6,7 @@ import functools
 import importlib.util
 import os
 import shutil
+import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -210,6 +211,29 @@ def test_webkit_that_is_not_installed_is_explained_and_chrome_goes_on(built, chr
         server.shutdown()
     assert code == 0, out
     assert "playwright install webkit" in out and "[Chrome]" in out and "OK  [WebKit]" not in out
+
+
+def test_the_rate_limit_check_passes_on_a_stripe_build_without_calling_the_real_api(chrome, tmp_path):
+    from playwright.sync_api import sync_playwright
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import sandbox_build
+
+    site = tmp_path / "site"
+    assert sandbox_build.build_sandbox(site) == 0                  # API は localhost:8787（何も動いていない）
+    check = next(module for module in tool.load_checks() if module.__name__.endswith("021_rate_limit_message"))
+    results = []
+    server, base = serve(site)
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel="chrome")
+            ctx = tool.Context("Chrome", browser, tool.Network(base, 0, sandbox_build.API_URL + "/keys"), site, {}, tmp_path / "shots", results)
+            check.check(ctx)
+            ctx.close()
+            browser.close()
+    finally:
+        server.shutdown()
+    assert len(results) >= 4 and all(ok for _, _, ok, _, _ in results), [(r[1], r[3]) for r in results if not r[2]]
 
 
 @pytest.mark.parametrize("published", [False, True], ids=["404", "published"])

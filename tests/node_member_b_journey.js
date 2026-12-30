@@ -42,7 +42,9 @@ async function encryptBundles() {
   const { index, table } = await encryptBundles();
   const worker = (await import('../worker/src/index.js')).default;
   const store = new Map();
+  let tooMany = false;                                    // 回数制限に当たった状態
   const env = {
+    RATE_LIMITER: { limit: async () => ({ success: !tooMany }) },
     MEMBERS: { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, String(v)); }, delete: async (k) => { store.delete(k); } },
     KEY_TABLE: JSON.stringify(table), STRIPE_SECRET_KEY: 'fake', STRIPE_WEBHOOK_SECRET: 'fake', MAIL_API_KEY: 'fake', MAIL_FROM: 'x@example.test',
     PLANS: JSON.stringify({ member: { price: 'price_fake', mode: 'subscription' } }),
@@ -80,7 +82,7 @@ async function encryptBundles() {
     for await (const chunk of request) chunks.push(chunk);
     const later = [];                     // 返事の後の処理（ctx.waitUntil）。テストでは、終わってから返して順番を固定する
     const answer = await worker.fetch(new Request(`http://localhost${request.url}`, {
-      method: request.method, headers: request.headers, body: chunks.length ? Buffer.concat(chunks) : undefined }), env,
+      method: request.method, headers: { ...request.headers, 'cf-connecting-ip': '127.0.0.1' }, body: chunks.length ? Buffer.concat(chunks) : undefined }), env,
       { waitUntil: (promise) => later.push(promise) });
     await Promise.all(later);
     response.writeHead(answer.status, Object.fromEntries(answer.headers));
@@ -101,7 +103,8 @@ async function encryptBundles() {
   const links = `document.querySelectorAll('.mock-list a[href*="?id="]').length`;
   const text = `document.getElementById('members-app').innerText`;
   const open = async (url) => { await page.goto('about:blank'); await page.goto(base + url); };
-  const out = { before: {}, joined: {}, otherDevice: {}, cancelled: {} };
+  const out = { before: {}, joined: {}, limited: {}, otherDevice: {}, cancelled: {} };
+  const WAIT = `${text}.includes('1分ほど待ってから、もう一度お試しください。')`;
 
   await page.viewport(360, 740);
   await open('/members/');
@@ -126,6 +129,26 @@ async function encryptBundles() {
     };
   })()`));
 
+  // 回数制限：入会ボタン、支払いの後（番号を残して、再読み込みでやり直す）
+  tooMany = true;
+  await page.eval(`document.querySelector('.member-join .button').click()`);
+  out.limited.join = await until(WAIT);
+  await open('/members/?joined=cs_test_1');
+  subscription = { id: 'sub_1', customer: 'cus_1', status: 'active', created: Math.floor(Date.now() / 1000),
+    current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400, cancel_at_period_end: false, items: { data: [{ price: { id: 'price_fake' } }] } };
+  out.limited.claim = await until(WAIT);
+  out.limited.claimKeepsNumber = await page.eval(`location.search === '?joined=cs_test_1'`);
+  // 支払った人に、もう一度の入会やメールの入力を勧めない
+  out.limited.noSecondJoin = await page.eval(`!document.querySelector('.member-join') && !document.getElementById('member-email')
+    && document.getElementById('member-intro').hidden`);
+  tooMany = false;
+  await page.goto(base + '/members/?joined=cs_test_1');
+  out.limited.reloadFinishes = await until(`${links} === ${index.bundles.length}`);
+  await page.send('Network.clearBrowserCookies');
+  subscription = null;
+  await open('/members/');
+  await until(`!!document.querySelector('.member-join .button')`);
+
   await page.eval(`document.querySelector('.member-join .button').click()`);
   out.joined.listOpens = await until(`${links} === ${index.bundles.length}`);
   out.joined.thanks = await page.eval(`${text}.includes('ご入会ありがとうございます')`);
@@ -141,11 +164,21 @@ async function encryptBundles() {
   await page.send('Network.clearBrowserCookies');               // 別の端末＝ログインの記録がない
   await open('/members/');
   out.otherDevice.lockedFirst = await until(`!!document.getElementById('member-email')`) && (await page.eval(links)) === 0;
-  await page.eval(`(() => { document.getElementById('member-email').value = 'taro@example.com';
-    document.getElementById('member-email').form.requestSubmit(); })()`);
+  const sendMail = `(() => { document.getElementById('member-email').value = 'taro@example.com';
+    document.getElementById('member-email').form.requestSubmit(); })()`;
+  tooMany = true;
+  await page.eval(sendMail);
+  out.limited.sendLink = await until(WAIT) && mails.length === 0;
+  tooMany = false;
+  await page.eval(sendMail);
   for (let i = 0; i < 50 && !mails.length; i++) await sleep(100);
   out.otherDevice.mailSent = mails.length === 1 && mails[0].to[0] === 'taro@example.com';
-  await open('/members/' + mails[0].text.match(/\?login=[0-9a-f]{64}/)[0]);
+  const link = '/members/' + mails[0].text.match(/\?login=[0-9a-f]{64}/)[0];
+  tooMany = true;
+  await open(link);
+  out.limited.session = await until(WAIT) && await page.eval(`location.search`) === link.slice('/members/'.length);
+  tooMany = false;
+  await page.goto(base + link);
   out.otherDevice.opensByLink = await until(`${links} === ${index.bundles.length}`);
 
   Object.assign(subscription, { cancel_at_period_end: true });

@@ -15,6 +15,7 @@
                            （使わない。2026-12-16 に単品販売をやめた。仕組みだけ残してある）。PLANS には書かない
      TERMS_URL             （任意）利用規約の URL。あれば Checkout で同意のチェックを必須にする
      KEY_TABLE             （任意）鍵の表の JSON。なければ KV の "keytable" を使う
+     RATE_LIMITER          （任意）Workers の回数制限（回数と秒数は wrangler.toml）。なければ制限しない
 
    KV に入れるもの（メールアドレスそのものは保存しない。SHA-256 のハッシュだけ）:
      member:<メールのハッシュ>   {customers: {cus_…: {status, period_end, plan, sub}}, singles: [...], checked}
@@ -237,6 +238,35 @@ async function sessionHash(env, request) {
   const token = readCookie(request);
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
   return env.MEMBERS.get(`session:${await sha256(token)}`);
+}
+
+// ---------- 回数制限 ----------
+
+// ログインと決済の受付口。/logout、/keys、/portal、/webhook には付けない
+const LIMITED = ['/login', '/checkout', '/claim', '/session'];
+
+// 送信元を数える単位。IPv4 はそのまま、IPv6 は先頭の /64（1つの回線で、下位はいくらでも変えられる）
+function sourceOf(ip) {
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [head, tail] = ip.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left
+    : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':') + '::/64';
+}
+
+// 送りすぎか。確かめられないときは通す（会員が入れなくならないように）
+async function tooMany(env, request, path) {
+  const ip = request.headers.get('CF-Connecting-IP');
+  if (!env.RATE_LIMITER || !ip) return false;
+  try {
+    const { success } = await env.RATE_LIMITER.limit({ key: `${path} ${sourceOf(ip)}` });
+    return success === false;
+  } catch (e) {
+    console.error('rate limit: not checked');
+    return false;
+  }
 }
 
 // ---------- メール ----------
@@ -484,6 +514,10 @@ export default {
       // 状態を変える要求は、サイトのページから来たものだけ受け付ける
       if (request.method === 'POST' && request.headers.get('Origin') !== siteOrigin(env)) {
         return json(env, { error: 'forbidden' }, 403);
+      }
+      // KV、Stripe、メール送信に触る前に止める
+      if (LIMITED.includes(url.pathname) && await tooMany(env, request, url.pathname)) {
+        return json(env, { error: 'too_many' }, 429);
       }
       return await handler(env, request, ctx);
     } catch (error) {

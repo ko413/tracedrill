@@ -14,6 +14,13 @@ SITE_URL = "https://tracedrill.com"
 MAIL_FROM = "擬似言語トレースドリル <login@tracedrill.com>"
 PLANS = '{"member": {"price": "price_1UoJkmAT9N9LPE4HQ4xFHyeD", "mode": "subscription"}}'
 
+# 送信元の IP とパスの組ごとの回数制限（/login、/checkout、/claim、/session）。60秒に10回まで。
+# namespace_id は、このアカウントの中でほかと重ならない番号
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
 # 公開するとき（MIGRATION_B.md の E）に、下の3行の「# 」を外す。それまでは、どのドメインにも公開されない
 [[routes]]
 pattern = "api.tracedrill.com"

@@ -692,3 +692,106 @@ for (const operation of ['get', 'delete']) {
     assert.deepEqual(lines, ['logout: session not deleted']);
   });
 }
+
+// ---- 回数制限 ----
+
+const LIMITED = ['/login', '/checkout', '/claim', '/session'];
+
+// Workers の回数制限の代わり：キーごとに、60秒に10回
+function fakeLimiter() {
+  const hits = new Map(), asked = [];
+  return { asked, async limit({ key }) {
+    asked.push(key);
+    const recent = (hits.get(key) || []).filter((at) => at > clock - 60);
+    recent.push(clock);
+    hits.set(key, recent);
+    return { success: recent.length <= 10 };
+  } };
+}
+
+function from(ip, path, body = {}) {
+  return call('POST', path, { body, headers: ip ? { 'CF-Connecting-IP': ip } : {} });
+}
+
+async function statuses(times, ip, path) {
+  const seen = [];
+  for (let i = 0; i < times; i++) seen.push((await from(ip, path)).status);
+  return seen;
+}
+
+test('回数制限：4つの受付口は10回まで通り、11回目は429（サイトから読める返事）', async () => {
+  for (const path of LIMITED) {
+    env.RATE_LIMITER = fakeLimiter();
+    assert.ok(!(await statuses(10, '203.0.113.5', path)).includes(429), path);
+    const over = await from('203.0.113.5', path);
+    assert.equal(over.status, 429, path);
+    assert.equal(over.headers.get('Access-Control-Allow-Origin'), SITE, path);
+    assert.deepEqual(await over.json(), { error: 'too_many' });
+    clock += 61;
+    assert.notEqual((await from('203.0.113.5', path)).status, 429, `${path}：時間がたてば通る`);
+  }
+});
+
+test('回数制限：別のパス、別の IP は別々に数える', async () => {
+  env.RATE_LIMITER = fakeLimiter();
+  await statuses(11, '203.0.113.5', '/session');
+  assert.notEqual((await from('203.0.113.5', '/claim')).status, 429);
+  assert.notEqual((await from('203.0.113.6', '/session')).status, 429);
+  assert.equal((await from('203.0.113.5', '/session')).status, 429);
+});
+
+test('回数制限：IPv6 は /64 でまとめて数える', async () => {
+  env.RATE_LIMITER = fakeLimiter();
+  await statuses(10, '2001:db8:1:2::1', '/session');
+  assert.equal((await from('2001:0DB8:0001:0002:ffff:ffff:ffff:ffff', '/session')).status, 429, '同じ /64');
+  assert.notEqual((await from('2001:db8:1:3::1', '/session')).status, 429, '別の /64');
+  assert.notEqual((await from('2001:db8::1', '/session')).status, 429, '省略した書き方の別の /64');
+});
+
+test('回数制限：超えたら、KV、Stripe、メール送信に触らない', async () => {
+  const paid = await join();
+  await from(null, '/login', { email: 'taro@example.com' });
+  const token = mails[0].text.match(/login=([0-9a-f]{64})/)[1];
+  env.RATE_LIMITER = { async limit() { return { success: false }; } };
+  const touched = [];
+  for (const name of ['get', 'put', 'delete']) {
+    const original = kv[name].bind(kv);
+    kv[name] = (...args) => { touched.push(`${name} ${args[0]}`); return original(...args); };
+  }
+  mails.length = 0; stripeCalls.length = 0; clock += 121;
+  for (const [path, body] of [['/login', { email: 'taro@example.com' }], ['/checkout', {}],
+    ['/claim', { session_id: paid.id }], ['/session', { token }]]) {
+    const response = await from('203.0.113.5', path, body);
+    assert.equal(response.status, 429, path);
+    assert.equal(response.headers.get('Set-Cookie'), null, path);
+  }
+  assert.deepEqual([touched, stripeCalls, mails], [[], [], []]);
+});
+
+test('回数制限：/logout、/keys、/portal、/webhook には付けない', async () => {
+  const asked = [];
+  env.RATE_LIMITER = { async limit({ key }) { asked.push(key); return { success: false }; } };
+  await join();                                                       // /webhook
+  const headers = { 'CF-Connecting-IP': '203.0.113.5' };
+  assert.equal((await call('POST', '/logout', { headers })).status, 200);
+  assert.equal((await call('GET', '/keys', { headers })).status, 401);
+  assert.equal((await call('POST', '/portal', { headers })).status, 401);
+  assert.deepEqual(asked, []);
+});
+
+test('回数制限：機能がない、失敗した、IP が分からないときは通す', async () => {
+  const errors = [], realError = console.error;
+  console.error = (text) => errors.push(text);
+  try {
+    assert.ok(!(await statuses(12, '203.0.113.5', '/checkout')).includes(429), '機能がない');
+    env.RATE_LIMITER = { async limit() { throw new Error('203.0.113.5 down'); } };
+    assert.equal((await from('203.0.113.5', '/checkout')).status, 200, '失敗した');
+    assert.deepEqual(errors, ['rate limit: not checked']);             // IP はログに書かない
+    const asked = [];
+    env.RATE_LIMITER = { async limit({ key }) { asked.push(key); return { success: false }; } };
+    assert.equal((await from(null, '/checkout')).status, 200, 'IP がない');
+    assert.deepEqual(asked, []);
+  } finally {
+    console.error = realError;
+  }
+});
